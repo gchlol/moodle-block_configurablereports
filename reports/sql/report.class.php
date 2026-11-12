@@ -231,6 +231,28 @@ class report_sql extends report_base {
     }
 
     /**
+     * The message shown to the report author when the report query fails.
+     *
+     * Database errors can include data from the database, so only developers see them, like the debug information of
+     * any Moodle error. They always go to the server log.
+     *
+     * @param dml_exception $e
+     * @return string
+     */
+    public static function get_query_failed_message(dml_exception $e): string {
+        global $CFG;
+
+        $error = $e->error ?? $e->debuginfo ?? $e->getMessage();
+        error_log('block_configurable_reports: SQL report query failed: ' . $error);
+
+        if (!empty($CFG->debugdeveloper)) {
+            return get_string('queryfailed', 'block_configurable_reports', s($error));
+        }
+
+        return get_string('queryfailedgeneric', 'block_configurable_reports');
+    }
+
+    /**
      * Cast the %%FILTER_VAR%% value, so numbers are bound as numbers (needed in arithmetic on PostgreSQL).
      *
      * @param string $value

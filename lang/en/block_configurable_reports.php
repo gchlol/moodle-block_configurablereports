@@ -295,6 +295,7 @@ $string['nosemicolon'] = "No semicolon";
 $string['notselectquery'] = "Only queries that read data are allowed: the query has to start with SELECT or WITH";
 $string['noexplicitprefix'] = "No explicit prefix";
 $string['queryfailed'] = 'Query failed <code><pre>{$a}</pre></code>';
+$string['queryfailedgeneric'] = 'The query failed. Check its syntax and the names of its tables and columns. The database error is in the server log, and shown here when developer debugging is on.';
 $string['norowsreturned'] = "No rows returned";
 
 $string['listofsqlreports'] = 'Press F11 when cursor is in the editor to toggle full screen editing. Esc can also be used to exit

@@ -134,8 +134,8 @@ class customsql_form extends moodleform {
             $rs = null;
             try {
                 $rs = $this->_customdata['reportclass']->execute_query($sql, $params);
-            } catch (dml_read_exception $e) {
-                $errors['querysql'] = get_string('queryfailed', 'block_configurable_reports', $e->error);
+            } catch (dml_exception $e) {
+                $errors['querysql'] = report_sql::get_query_failed_message($e);
             }
             // Statements that write data return true, not rows.
             if ($rs instanceof moodle_recordset) {
@@ -173,7 +173,7 @@ class customsql_form extends moodleform {
             try {
                 $rs = $this->_customdata['reportclass']->execute_query($sql, $params);
             } catch (dml_exception $e) {
-                $errors['querysql'] = get_string('queryfailed', 'block_configurable_reports', $e->error ?? $e->getMessage());
+                $errors['querysql'] = report_sql::get_query_failed_message($e);
             }
             // Statements that write data return true, not rows.
             if ($rs instanceof moodle_recordset) {
