@@ -40,9 +40,7 @@ class sql_execution extends \core\check\check {
      * @return result
      */
     public function get_result(): result {
-        global $CFG;
-
-        if (!empty($CFG->block_configurable_reports_enable_sql_execution)) {
+        if (\block_configurable_reports\local\sql_security::is_execution_enabled()) {
             $status = result::WARNING;
             $summary = get_string('checksql_execution_warning', 'block_configurable_reports');
         } else {

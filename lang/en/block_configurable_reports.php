@@ -505,7 +505,10 @@ $string['sendemail'] = 'Send email';
 $string['taskruncronreports'] = 'Run the SQL reports scheduled to run daily';
 
 $string['sqlsecurity'] = 'SQL Security';
-$string['sqlsecurityinfo'] = 'Disable for executing SQL queries with statements for inserting data. This setting checks queries against a list of keywords and functions, it does not make SQL reports read only: users who can manage SQL reports can read any data in the database, such as session ids and web service tokens. Only grant block/configurable_reports:managesqlreports to site administrators.';
+$string['sqlsecurityinfo'] = 'When on, SQL reports are checked more strictly: no semicolons, and table names have to use prefix_ instead of the real prefix. SQL reports can only run statements that write data (INSERT and CREATE) when this setting is off and $CFG->block_configurable_reports_enable_sql_execution is set in config.php. This setting checks queries against a list of keywords and functions, it does not make SQL reports read only: users who can manage SQL reports can read any data in the database, such as session ids and web service tokens. Only grant block/configurable_reports:managesqlreports to site administrators.';
+$string['sqlexecutionstate_disabled'] = 'Current state: SQL reports cannot run statements that write data.';
+$string['sqlexecutionstate_enabled'] = 'Current state: SQL reports can run statements that write data, because this setting is off and config.php sets $CFG->block_configurable_reports_enable_sql_execution.';
+$string['sqlexecutionstate_securityon'] = 'Current state: SQL reports cannot run statements that write data. config.php sets $CFG->block_configurable_reports_enable_sql_execution, so turning this setting off would allow them.';
 $string['allowedsqlusers'] = 'SQL report users';
 $string['allowedsqlusersinfo'] =
     'If you wish to only allow certain admin users to manage sql reports, add a list of usernames separated by commas. They must also have the block/configurable_reports:managesqlreports capability. Users who manage SQL reports can read any data in the database, so they should be trusted as site administrators.';
@@ -600,13 +603,12 @@ $string['generalcolorpalette_help'] = 'Hexadecimal color codes for general use i
 by new lines in the order you wish them to be used in the pie chart.';
 
 $string['checksql_execution'] = 'Block Configurable Reports SQL execution';
-$string['checksql_execution_ok'] = 'SQL execution is disabled.';
+$string['checksql_execution_ok'] = 'SQL reports cannot run statements that write data.';
 
-$string['checksql_execution_warning'] = 'It is recommended to disable SQL execution to avoid execution of arbitrary SQL code in
-your server.';
-$string['checksql_execution_details'] = 'By allowing SQL code execution there is a potential security issue with users adding
-arbitrary code. SQL code execution should be disable to only allow SQL queries for reading/retreaving data. SQL execution can
-be disabled in your config.php file by setting $CFG->block_configurable_reports_enable_sql_execution to 0';
+$string['checksql_execution_warning'] = 'SQL reports can run statements that write data (INSERT and CREATE).';
+$string['checksql_execution_details'] = 'SQL reports only run statements that write data when the SQL Security setting is off and
+$CFG->block_configurable_reports_enable_sql_execution is set in config.php. config.php cannot be changed from the web, so an
+administrator account alone cannot allow them. To stop them, turn on the SQL Security setting or remove that line from config.php.';
 $string['csvdelimiter'] = 'CSV delimiter';
 $string['csvdelimiter_cfg'] = 'cfg';
 $string['csvdelimiter_colon'] = 'colon';

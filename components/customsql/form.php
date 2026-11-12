@@ -137,13 +137,11 @@ class customsql_form extends moodleform {
             } catch (dml_read_exception $e) {
                 $errors['querysql'] = get_string('queryfailed', 'block_configurable_reports', $e->error);
             }
-            if ($rs && !empty($data['singlerow'])) {
-                if (iterator_count($rs) === 0) {
+            // Statements that write data return true, not rows.
+            if ($rs instanceof moodle_recordset) {
+                if (!empty($data['singlerow']) && iterator_count($rs) === 0) {
                     $errors['querysql'] = get_string('norowsreturned', 'block_configurable_reports');
                 }
-            }
-
-            if ($rs) {
                 $rs->close();
             }
         }
@@ -177,13 +175,11 @@ class customsql_form extends moodleform {
             } catch (dml_exception $e) {
                 $errors['querysql'] = get_string('queryfailed', 'block_configurable_reports', $e->error ?? $e->getMessage());
             }
-            if ($rs && !empty($data['singlerow'])) {
-                if (iterator_count($rs) === 0) {
+            // Statements that write data return true, not rows.
+            if ($rs instanceof moodle_recordset) {
+                if (!empty($data['singlerow']) && iterator_count($rs) === 0) {
                     $errors['querysql'] = get_string('norowsreturned', 'block_configurable_reports');
                 }
-            }
-
-            if ($rs) {
                 $rs->close();
             }
         }

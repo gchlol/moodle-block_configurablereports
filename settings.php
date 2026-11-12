@@ -64,7 +64,8 @@ if ($ADMIN->fulltree) {
     $settings->add(
         new admin_setting_configcheckbox(
             'block_configurable_reports/sqlsecurity', get_string('sqlsecurity', 'block_configurable_reports'),
-            get_string('sqlsecurityinfo', 'block_configurable_reports'), 1
+            get_string('sqlsecurityinfo', 'block_configurable_reports') . '<br><br>' .
+                \block_configurable_reports\local\sql_security::get_execution_state(), 1
         )
     );
 

@@ -26,6 +26,8 @@
 defined('MOODLE_INTERNAL') || die;
 defined('BLOCK_CONFIGURABLE_REPORTS_MAX_RECORDS') || define('BLOCK_CONFIGURABLE_REPORTS_MAX_RECORDS', 5000);
 
+use block_configurable_reports\local\sql_security;
+
 /**
  * Class report_sql
  *
@@ -61,8 +63,6 @@ class report_sql extends report_base {
      * @return string|null The error string identifier, or null if the query is allowed.
      */
     public static function get_query_security_error(string $sql): ?string {
-        global $CFG;
-
         $highsecurity = (bool) get_config('block_configurable_reports', 'sqlsecurity');
 
         // Escape sequences in strings can spell keywords and semicolons that only show once the database runs the
@@ -73,8 +73,7 @@ class report_sql extends report_base {
             }
         }
 
-        $sqlexecution =!$highsecurity && !empty($CFG->block_configurable_reports_enable_sql_execution);
-        if (!self::is_allowed_statement($sql, $sqlexecution)) {
+        if (!self::is_allowed_statement($sql, sql_security::is_execution_enabled())) {
             return 'notselectquery';
         }
 
@@ -89,8 +88,6 @@ class report_sql extends report_base {
      * @return string|null The error string identifier, or null if the query is allowed.
      */
     private static function get_keywords_error(string $sql, bool $highsecurity): ?string {
-        global $CFG;
-
         // Functions that change data, the server or other connections, which no report needs whatever the setting.
         // This list is not exhaustive: only users trusted as site administrators should write SQL reports.
         if (preg_match('/\b(SETVAL|NEXTVAL|SET_CONFIG|PG_TERMINATE_BACKEND|PG_CANCEL_BACKEND|PG_RELOAD_CONF|' .
@@ -117,8 +114,8 @@ class report_sql extends report_base {
                 $sql)) {
             return 'notallowedwords';
         }
-        // Only allow INSERT|INTO|CREATE in low security when SQL execution is enabled in the server.
-        if (preg_match('/\b(INSERT|INTO|CREATE)\b/i', $sql) && empty($CFG->block_configurable_reports_enable_sql_execution)) {
+        // Only allow INSERT|INTO|CREATE when SQL execution is enabled.
+        if (preg_match('/\b(INSERT|INTO|CREATE)\b/i', $sql) && !sql_security::is_execution_enabled()) {
             return 'notallowedwords';
         }
 
@@ -394,7 +391,7 @@ class report_sql extends report_base {
 
         $starttime = microtime(true);
 
-        if (preg_match('/\b(INSERT|INTO|CREATE)\b/i', $sql) && !empty($CFG->block_configurable_reports_enable_sql_execution)) {
+        if (preg_match('/\b(INSERT|INTO|CREATE)\b/i', $sql) && sql_security::is_execution_enabled()) {
             if ($limitnum) {
                 // Statements writing data have no rows to look at.
                 return false;
