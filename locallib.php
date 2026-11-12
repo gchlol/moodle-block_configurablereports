@@ -782,6 +782,12 @@ function cr_import_xml(string $xml, object $course) {
             throw new moodle_exception('nosqlpermissions', 'block_configurable_reports');
         }
 
+        if (isset($newreport->components)) {
+            $newreport->components = cr_serialize(
+                cr_clean_imported_report_columns(cr_unserialize($newreport->components), (int) $course->id, $newreport->type)
+            );
+        }
+
         // Only keep known export formats.
         $exportformats = array_keys(cr_get_export_plugins());
         $export = array_intersect(explode(',', $newreport->export ?? ''), $exportformats);
@@ -850,6 +856,37 @@ function cr_clean_imported_components(array $components): array {
     }
 
     return $cleaned;
+}
+
+/**
+ * Remove the imported report columns that embed a report the user could not choose in the report column form.
+ *
+ * @param array $components
+ * @param int $courseid The course the report is imported to.
+ * @param string $reporttype The type of the imported report.
+ * @return array
+ */
+function cr_clean_imported_report_columns(array $components, int $courseid, string $reporttype): array {
+    global $CFG, $USER;
+
+    if (empty($components['columns']['elements'])) {
+        return $components;
+    }
+
+    require_once($CFG->dirroot . '/blocks/configurable_reports/components/columns/reportcolumn/plugin.class.php');
+    $allowed = array_keys(plugin_reportcolumn::get_reports_to_embed($courseid, (int) $USER->id, $reporttype));
+
+    $elements = [];
+    foreach ($components['columns']['elements'] as $element) {
+        if ($element['pluginname'] === 'reportcolumn' &&
+                !in_array((int) ($element['formdata']->reportid ?? 0), $allowed, true)) {
+            continue;
+        }
+        $elements[] = $element;
+    }
+    $components['columns']['elements'] = $elements;
+
+    return $components;
 }
 
 /**

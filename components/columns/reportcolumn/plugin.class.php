@@ -73,23 +73,55 @@ class plugin_reportcolumn extends plugin_base {
     public function get_user_reports(): array {
         global $USER;
 
+        return self::get_reports_to_embed((int) $this->report->courseid, (int) $USER->id, $this->report->type);
+    }
+
+    /**
+     * The reports a user can embed as a column of a report of the given type in the given course.
+     *
+     * @param int $courseid The course of the report the column is added to.
+     * @param int $userid
+     * @param string $reporttype The type of the report the column is added to.
+     * @return stdClass[] Reports keyed by id.
+     */
+    public static function get_reports_to_embed(int $courseid, int $userid, string $reporttype): array {
         $supported = [
             'courses' => ['users'],
             'users' => ['courses'],
             'timeline' => ['users', 'courses', 'sql'],
             'categories' => ['courses'],
         ];
+        if (!isset($supported[$reporttype])) {
+            return [];
+        }
 
-        $reports = cr_get_my_reports($this->report->courseid, $USER->id);
-        if ($reports) {
-            foreach ($reports as $key => $val) {
-                if (!in_array($val->type, $supported[$this->report->type])) {
-                    unset($reports[$key]);
-                }
+        $reports = cr_get_my_reports($courseid, $userid);
+        foreach ($reports as $key => $val) {
+            if (!in_array($val->type, $supported[$reporttype], true)) {
+                unset($reports[$key]);
             }
         }
 
         return $reports;
+    }
+
+    /**
+     * Whether a user can see the course an embedded report belongs to, as viewreport.php requires.
+     *
+     * @param stdClass $report The embedded report.
+     * @return bool
+     */
+    protected static function can_access_report_course(stdClass $report): bool {
+        global $DB;
+
+        if ($report->courseid == SITEID) {
+            return isloggedin();
+        }
+        if (!$course = $DB->get_record('course', ['id' => $report->courseid])) {
+            return false;
+        }
+
+        return can_access_course($course);
     }
 
     /**
@@ -190,12 +222,12 @@ class plugin_reportcolumn extends plugin_base {
         require_once($CFG->dirroot . '/blocks/configurable_reports/report.class.php');
         require_once($CFG->dirroot . '/blocks/configurable_reports/reports/' . $report->type . '/report.class.php');
 
-        // The sub-report is only shown to users allowed to view it.
+        // The sub-report is only shown to users allowed to view it, in a course they can see, as when it is opened directly.
         if (!isset($this->permissioncache[$report->id])) {
             $context = ($report->courseid == SITEID) ? context_system::instance() :
                 context_course::instance($report->courseid, IGNORE_MISSING);
             $reportclassname = 'report_' . $report->type;
-            $this->permissioncache[$report->id] = $context &&
+            $this->permissioncache[$report->id] = $context && self::can_access_report_course($report) &&
                 (new $reportclassname($report))->check_permissions($USER->id, $context);
         }
         if (!$this->permissioncache[$report->id]) {
