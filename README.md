@@ -37,8 +37,41 @@ site administration:
   (`allowedsqlusers`) setting.
 - The *SQL Security* setting refuses queries that are not `SELECT` or `WITH`
   statements, and a list of keywords and functions that change data. It is a
-  safeguard, not a sandbox: queries run with the database account Moodle uses,
-  which can change any data.
+  safeguard, not a sandbox.
+- On PostgreSQL, MySQL and MariaDB, SQL report queries run in read only
+  transactions, so the database refuses any change they try to make, even
+  when a query gets past the keyword check. On other databases they do not:
+  set a remote database (below), and the security report warns until you do.
+- Statements that write data (`INSERT` and `CREATE`) only run when the *SQL
+  Security* setting is off and `config.php` sets
+  `$CFG->block_configurable_reports_enable_sql_execution`. They do not run
+  read only, so leave that line out of `config.php` unless you need it.
+
+### A read only database account for reports
+
+When the *DB Host*, *DB Name*, *DB Username* and *DB Password* settings are
+filled in, SQL reports run their queries with that account, whatever each
+report says. Give it read access only, and keep it away from secrets. On
+PostgreSQL, for example:
+
+```sql
+CREATE ROLE moodle_reports LOGIN PASSWORD '...' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+ALTER ROLE moodle_reports SET default_transaction_read_only = on;
+GRANT CONNECT ON DATABASE moodle TO moodle_reports;
+GRANT USAGE ON SCHEMA public TO moodle_reports;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO moodle_reports;
+REVOKE SELECT ON mdl_config, mdl_config_plugins, mdl_external_tokens, mdl_sessions
+    FROM moodle_reports;
+REVOKE SELECT ON mdl_user FROM moodle_reports;
+-- List the user columns reports may read, leaving out password and secret.
+GRANT SELECT (id, username, firstname, lastname, email, auth, deleted, suspended)
+    ON mdl_user TO moodle_reports;
+```
+
+Point it at a read replica where you have one. Also remove or restrict the
+extensions and functions that reach files, commands or other connections,
+such as `dblink`, `postgres_fdw`, `plpython3u`, `plperlu`, `lo_import` and
+`pg_read_file`.
 
 ## Credits
 

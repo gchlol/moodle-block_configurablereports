@@ -212,7 +212,9 @@ if ($editform->is_cancelled()) {
     }
 
     if (!isset($data->remote)) {
-        $data->remote = 0;
+        // Without the remote database settings the option is not in the form, so the report keeps what it had.
+        $remoteinform = \block_configurable_reports\local\sql_security::is_remote_db_configured();
+        $data->remote = (!$remoteinform && !empty($report->remote)) ? $report->remote : 0;
     }
 
     if (!isset($data->cron)) {

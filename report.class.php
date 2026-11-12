@@ -141,26 +141,41 @@ abstract class report_base {
         $this->currentcourseid = $this->config->courseid;
         $this->init();
 
-        // Use a custom $DB (and not current system's $DB)
-        // TODO: major security issue.
-        $remotedbhost = get_config('block_configurable_reports', 'dbhost');
-        $remotedbname = get_config('block_configurable_reports', 'dbname');
-        $remotedbuser = get_config('block_configurable_reports', 'dbuser');
-        $remotedbpass = get_config('block_configurable_reports', 'dbpass');
+        // Reports that ask for it read from the remote database set in the plugin settings. SQL reports always do when
+        // it is set, whatever the report says: their author must not be able to move them back to the Moodle database.
+        $remotedb = $DB;
+        if (!empty($this->config->remote) || ($this->config->type ?? '') === 'sql') {
+            $remotedb = self::get_remote_connection() ?? $DB;
+        }
+    }
 
-        if (!empty($remotedbhost) && !empty($remotedbname) && !empty($remotedbuser) && !empty($remotedbpass) &&
-            $this->config->remote) {
-            // Connect once per request, not every time a report object is built.
-            if (self::$remotedbconnection === null) {
-                $dbclass = get_class($DB);
-                self::$remotedbconnection = new $dbclass();
-                self::$remotedbconnection->connect($remotedbhost, $remotedbuser, $remotedbpass, $remotedbname, $CFG->prefix);
-            }
-            $remotedb = self::$remotedbconnection;
-        } else {
-            $remotedb = $DB;
+    /**
+     * The connection to the remote database set in the plugin settings, if they are filled in.
+     *
+     * @return moodle_database|null
+     */
+    protected static function get_remote_connection(): ?moodle_database {
+        global $DB, $CFG;
+
+        if (!\block_configurable_reports\local\sql_security::is_remote_db_configured()) {
+            return null;
         }
 
+        // Connect once per request, not every time a report object is built.
+        if (self::$remotedbconnection === null) {
+            $dbclass = get_class($DB);
+            $connection = new $dbclass();
+            $connection->connect(
+                get_config('block_configurable_reports', 'dbhost'),
+                get_config('block_configurable_reports', 'dbuser'),
+                get_config('block_configurable_reports', 'dbpass'),
+                get_config('block_configurable_reports', 'dbname'),
+                $CFG->prefix
+            );
+            self::$remotedbconnection = $connection;
+        }
+
+        return self::$remotedbconnection;
     }
 
     /**

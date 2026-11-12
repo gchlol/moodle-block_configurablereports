@@ -105,14 +105,19 @@ class report_edit_form extends moodleform {
         $mform->setDefault('cron', 0);
         $mform->disabledIf('cron', 'type', 'neq', 'sql');
 
-        $mform->addElement(
-            'checkbox',
-            'remote',
-            get_string('remote', 'block_configurable_reports'),
-            get_string('remotedescription', 'block_configurable_reports')
-        );
-        $mform->addHelpButton('remote', 'remote', 'block_configurable_reports');
-        $mform->setDefault('remote', 0);
+        // The option only does something when the remote database settings are filled in, and SQL reports always use
+        // the remote database then, so it is only shown for the other reports and when the settings are there.
+        if (\block_configurable_reports\local\sql_security::is_remote_db_configured()) {
+            $mform->addElement(
+                'checkbox',
+                'remote',
+                get_string('remote', 'block_configurable_reports'),
+                get_string('remotedescription', 'block_configurable_reports')
+            );
+            $mform->addHelpButton('remote', 'remote', 'block_configurable_reports');
+            $mform->setDefault('remote', 0);
+            $mform->hideIf('remote', 'type', 'eq', 'sql');
+        }
 
         // Adds an embed link for easy copy/paste once the report is saved.
         if (isset($this->_customdata['report']->id) && $this->_customdata['report']->id) {

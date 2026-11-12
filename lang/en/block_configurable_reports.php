@@ -90,7 +90,7 @@ $string['cron_help'] = 'Schedule this query to run each day (At night)';
 $string['errorremotereport'] = 'The repository did not return a report for that name.';
 $string['remote'] = 'Run on remote db';
 $string['remotedescription'] = 'Do you want to run this query on the remote db';
-$string['remote_help'] = 'Do you want to run this query on the remote db';
+$string['remote_help'] = 'Read the data of this report from the remote database set in the plugin settings. SQL reports always run their query there, so this option is not shown for them.';
 $string['setcourseid'] = 'Set courseid';
 
 // Columns.
@@ -468,11 +468,11 @@ $string['filtercoursecategories'] = 'Category course filter';
 $string['filtercoursecategories_summary'] = 'Filter courses by their any parent category';
 
 $string['dbhost'] = "DB Host";
-$string['dbhostinfo'] = "Remote Database host name (on which, we will be executing our SQL queries)";
+$string['dbhostinfo'] = 'Remote database host name. When the four remote database settings are filled in, SQL reports run their queries on that database, whatever each report says.';
 $string['dbname'] = "DB Name";
 $string['dbnameinfo'] = "Remote Database name (on which, we will be executing our SQL queries)";
 $string['dbuser'] = "DB Username";
-$string['dbuserinfo'] = "Remote Database username (should have SELECT privileges on above DB)";
+$string['dbuserinfo'] = 'Remote database username. It should only have SELECT privileges, on the tables reports need, and no access to tables holding secrets such as config, config_plugins, external_tokens, sessions or the password column of user.';
 $string['dbpass'] = "DB Password";
 $string['dbpassinfo'] = "Remote Database password (for above username)";
 
@@ -609,6 +609,7 @@ $string['checksql_execution_warning'] = 'SQL reports can run statements that wri
 $string['checksql_execution_details'] = 'SQL reports only run statements that write data when the SQL Security setting is off and
 $CFG->block_configurable_reports_enable_sql_execution is set in config.php. config.php cannot be changed from the web, so an
 administrator account alone cannot allow them. To stop them, turn on the SQL Security setting or remove that line from config.php.';
+$string['checksql_readonly_unsupported'] = 'SQL reports cannot run read only on this database, only on PostgreSQL, MySQL and MariaDB. Set the remote database settings of the plugin to a database account that can only read data.';
 $string['csvdelimiter'] = 'CSV delimiter';
 $string['csvdelimiter_cfg'] = 'cfg';
 $string['csvdelimiter_colon'] = 'colon';

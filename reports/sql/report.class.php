@@ -412,16 +412,23 @@ class report_sql extends report_base {
             if ($limitnum) {
                 // A limit of 0 is no limit for Moodle.
                 $limitnum = max(1, min($limitnum, $querylimit ?? $limitnum));
-
-                return $DB->get_recordset_sql($sql, $params, $limitfrom, $limitnum);
             } else if (isset($querylimit) && $querylimit <= $reportlimit) {
                 // The query's own limit is what cuts the result set, so nothing is truncated.
                 $this->reportlimit = 0;
-                $results = $DB->get_recordset_sql($sql, $params, $limitfrom, $querylimit);
             } else {
                 // Ask for one row more than we will show: if it comes back, the limit cut the result set short.
                 $this->reportlimit = $reportlimit;
-                $results = $DB->get_recordset_sql($sql, $params, $limitfrom, $reportlimit + 1);
+            }
+            $rows = $limitnum ?: ($this->reportlimit ? $reportlimit + 1 : $querylimit);
+
+            // The report database is the remote one when it is set, and it is read only either way.
+            $db = self::get_remote_connection() ?? $DB;
+            $results = sql_security::run_read_only($db, function() use ($db, $sql, $params, $limitfrom, $rows) {
+                return $db->get_recordset_sql($sql, $params, $limitfrom, $rows);
+            });
+
+            if ($limitnum) {
+                return $results;
             }
         }
 
