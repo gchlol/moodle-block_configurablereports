@@ -145,6 +145,18 @@ echo $OUTPUT->header();
 $currenttab = $comp;
 require('tabs.php');
 
+// The help explains the whole tab, so it goes next to the tab's heading rather than below its contents.
+if ($compclass->help) {
+    echo $OUTPUT->heading_with_help(
+        get_string('comp_' . $comp, 'block_configurable_reports'),
+        'comp_' . $comp,
+        'block_configurable_reports',
+        '',
+        '',
+        3
+    );
+}
+
 if ($elements) {
     $table = new stdclass;
     $table->head = [get_string('idnumber'), get_string('name'), get_string('summary'), get_string('edit')];
@@ -208,18 +220,6 @@ if ($compclass->plugins) {
 
 if ($compclass->form) {
     $editform->display();
-}
-
-if ($compclass->help) {
-    echo '<div class="boxaligncenter">';
-    echo '<p class="centerpara">';
-    echo $OUTPUT->help_icon(
-        'comp_' . $comp,
-        'block_configurable_reports',
-        get_string('comp_' . $comp, 'block_configurable_reports')
-    );
-    echo '</p>';
-    echo '</div>';
 }
 
 echo $OUTPUT->footer();
