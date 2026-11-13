@@ -381,6 +381,7 @@ $string['template_marks_help'] = '<p>You can use any of this replacement marks:<
 <li>##exportoptions## - For including the export options</li>
 <li>##calculationstable## - For including the calculations table</li>
 <li>##pagination## - For including the pagination </li>
+<li>##totalrecords## - For including the number of records. The total record count is then not added after the footer</li>
 
 </ul>';
 

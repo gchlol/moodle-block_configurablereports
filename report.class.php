@@ -930,11 +930,12 @@ abstract class report_base {
             $calculations = html_writer::table($this->finalreport->calcs);
         }
 
+        $this->totalrecords = count($this->finalreport->table->data);
+
         $pagination = '';
         if ($this->config->pagination) {
             $page = optional_param('page', 0, PARAM_INT);
 
-            $this->totalrecords = count($this->finalreport->table->data);
             $pagingbar = new paging_bar(
                 $this->totalrecords,
                 $page,
@@ -953,6 +954,7 @@ abstract class report_base {
             '##exportoptions##',
             '##calculationstable##',
             '##pagination##',
+            '##totalrecords##',
         ];
         $replace = [
             format_string($this->config->name),
@@ -961,7 +963,17 @@ abstract class report_base {
             $this->print_export_options(true),
             $calculations,
             $pagination,
+            $this->totalrecords,
         ];
+
+        // The template places the count itself when it uses the mark, so it is not printed again below.
+        $templatehascount = false;
+        foreach ($pagecontents as $p) {
+            $text = is_array($p) ? ($p['text'] ?? '') : $p;
+            if (stripos($text, '##totalrecords##') !== false) {
+                $templatehascount = true;
+            }
+        }
 
         foreach ($pagecontents as $key => $p) {
             if ($p) {
@@ -982,18 +994,9 @@ abstract class report_base {
             echo format_text($pagecontents['header'], FORMAT_HTML);
         }
 
-        if ($this->config->displaytotalrecords) {
-            $a = new \stdClass();
-            $a->totalrecords = $this->totalrecords;
-            echo \html_writer::tag('div', get_string('totalrecords', 'block_configurable_reports', $a), array('id' => 'totalrecords'));
-        }
-
-        $this->print_truncation_warning();
-
         if ($recordtpl) {
             if ($this->config->pagination) {
                 $page = optional_param('page', 0, PARAM_INT);
-                $this->totalrecords = count($this->finalreport->table->data);
                 $this->finalreport->table->data =
                     array_slice($this->finalreport->table->data, $page * $this->config->pagination, $this->config->pagination);
             }
@@ -1017,6 +1020,16 @@ abstract class report_base {
             echo format_text($pagecontents['footer']['text'], $pagecontents['footer']['format']);
         } else {
             echo format_text($pagecontents['footer'], FORMAT_HTML);
+        }
+
+        // Anything the plugin adds goes after the footer, or it would end up inside the markup that the header
+        // opens and the footer closes, such as a table.
+        $this->print_truncation_warning();
+
+        if ($this->config->displaytotalrecords && !$templatehascount) {
+            $a = new stdClass();
+            $a->totalrecords = $this->totalrecords;
+            echo html_writer::tag('div', get_string('totalrecords', 'block_configurable_reports', $a), ['id' => 'totalrecords']);
         }
 
         echo "</div>\n";
@@ -1098,9 +1111,12 @@ abstract class report_base {
             }
 
             // Report statistics.
-            $a = new stdClass();
-            $a->totalrecords = $this->totalrecords;
-            echo html_writer::tag('div', get_string('totalrecords', 'block_configurable_reports', $a), ['id' => 'totalrecords']);
+            if ($this->config->displaytotalrecords) {
+                $a = new stdClass();
+                $a->totalrecords = $this->totalrecords;
+                echo html_writer::tag('div', get_string('totalrecords', 'block_configurable_reports', $a),
+                    ['id' => 'totalrecords']);
+            }
 
             echo html_writer::tag(
                 'div',
@@ -1139,5 +1155,6 @@ abstract class report_base {
 
         return implode('', array_reverse($ar[0]));
     }
+
 
 }
