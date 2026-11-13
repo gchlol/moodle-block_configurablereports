@@ -126,11 +126,12 @@ git clone -b 7.x-compatible https://github.com/bozhinov/pChart2.0-for-PHP7.git p
 
    3.a. Remove the folders 'examples' and 'cache' and the file 'index.php'.
 
-4. The charts use a font shipped with pChart2, not one of our own. The Tahoma,
-GeosansLight and MankSans fonts that used to live in 'lib/Fonts/' were removed
-because they are not redistributable, so do not restore them: keep
-components/plot/line/graph.php and components/plot/pie/graph.php pointing at
-'lib/pChart2/fonts/Cairo-Regular.ttf' (OFL licensed).
+4. The charts do not ship a font of their own. The Tahoma, GeosansLight and
+MankSans fonts that used to live in 'lib/Fonts/' were removed because they are
+not redistributable, so do not restore them. report_base::chart_font() picks
+core's 'lib/default.ttf' (FreeSans: Latin, Greek, Cyrillic, Hebrew), or
+'lib/pChart2/fonts/Cairo-Regular.ttf' (OFL licensed) for Arabic, so keep that
+font when updating pChart2.
 
 5. In 'class/pDraw.php', drop the $num_points argument from every
 imagefilledpolygon() call, keeping the three argument form:

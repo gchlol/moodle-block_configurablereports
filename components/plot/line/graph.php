@@ -125,13 +125,12 @@ if (!empty($graphs)) {
                 // Nothing to show, so leave the serie the name pChart gives it rather than an empty legend.
                 continue;
             }
-            $ishebrew = preg_match("/[\xE0-\xFA]/", iconv("UTF-8", "ISO-8859-8", $name));
-            $dataset->setSerieDescription("Serie$key", ($ishebrew === 1) ? $reportclass->utf8_strrev($name) : $name);
+            $dataset->setSerieDescription("Serie$key", $reportclass->chart_text($name));
         }
 
-        $fontpath = $CFG->dirroot . "/blocks/configurable_reports/lib/pChart2/fonts";
+        $charttexts = array_merge(array_column(array_intersect_key($series, array_flip($added)), 'name'), $abciselabel);
         $fontsettings = [
-            "FontName" => "$fontpath/Cairo-Regular.ttf",
+            "FontName" => $reportclass::chart_font($charttexts),
             "FontSize" => 8,
             "Color" => new \pChart\pColor(0, 0, 0),
         ];

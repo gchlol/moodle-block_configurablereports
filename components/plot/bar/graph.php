@@ -94,9 +94,7 @@ if (!empty($graphs)) {
         foreach ($labels as $key => $value) {
             $labellen = strlen($value);
             $labellen > $longestlabel && $longestlabel = $labellen;
-            $invertedlabels[$key] = strip_tags(
-                (preg_match("/[\xE0-\xFA]/", iconv("UTF-8", "ISO-8859-8", $value))) ? $reportclass->utf8_strrev($value) : $value
-            );
+            $invertedlabels[$key] = $reportclass->chart_text(strip_tags((string) $value));
         }
 
         $dataset->addPoints($invertedlabels, "Labels");
@@ -118,7 +116,6 @@ if (!empty($graphs)) {
 
         $padding = 30;
         $fontsize = 8;
-        $fontpath = $CFG->dirroot . "/blocks/configurable_reports/lib/pChart2/fonts";
         $labeloffset = $longestlabel * ($fontsize / 2);
         $minlabeloffset = $padding + 100;
         $maxlabeloffset = $height / 2 + $padding;
@@ -137,7 +134,7 @@ if (!empty($graphs)) {
         $mypicture->myData = $dataset;
 
         $mypicture->setFontProperties([
-            "FontName" => "$fontpath/Cairo-Regular.ttf",
+            "FontName" => $reportclass::chart_font(array_merge($invertedlabels, array_keys($series))),
             "FontSize" => $fontsize,
             "Color" => new \pChart\pColor(0, 0, 0),
         ]);

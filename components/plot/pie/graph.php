@@ -90,9 +90,7 @@ if (!empty($graphs)) {
         // Invert/Reverse Hebrew labels so it can be rendered using PHP imagettftext().
         $invertedlabels = [];
         foreach ($series[0] as $key => $value) {
-            $invertedlabels[$key] = strip_tags(
-                (preg_match("/[\xE0-\xFA]/", iconv("UTF-8", "ISO-8859-8", $value))) ? $reportclass->utf8_strrev($value) : $value
-            );
+            $invertedlabels[$key] = $reportclass->chart_text(strip_tags((string) $value));
         }
 
         // The values are added first, because getPieParams() plots the first serie that is not the abscissa.
@@ -112,7 +110,6 @@ if (!empty($graphs)) {
             $dataset->savePalette($palette);
         }
 
-        $fontpath = $CFG->dirroot . "/blocks/configurable_reports/lib/pChart2/fonts";
         $width = 450;
         // A report can have many rows, so bound the canvas they size.
         $height = min(200 + (count($series[0]) * 10), 4000);
@@ -121,7 +118,7 @@ if (!empty($graphs)) {
         $mypicture = new \pChart\pDraw($width, $height);
         $mypicture->myData = $dataset;
         $mypicture->setFontProperties([
-            "FontName" => "$fontpath/Cairo-Regular.ttf",
+            "FontName" => $reportclass::chart_font($invertedlabels),
             "FontSize" => 8,
             "Color" => new \pChart\pColor(0, 0, 0),
         ]);

@@ -1156,5 +1156,44 @@ abstract class report_base {
         return implode('', array_reverse($ar[0]));
     }
 
+    /**
+     * A text ready to be drawn in a chart. GD draws text left to right, so Hebrew is reversed to read correctly.
+     *
+     * @param string $text
+     * @return string
+     */
+    public function chart_text(string $text): string {
+        return preg_match('/\p{Hebrew}/u', $text) ? $this->utf8_strrev($text) : $text;
+    }
+
+    /**
+     * The font to draw a chart with, chosen so that it has glyphs for the texts in it.
+     *
+     * A default.ttf a site provides for the current language wins, found the same way core's graphlib does, so
+     * sites can add fonts for scripts that are not covered here. Otherwise the font core ships (FreeSans) covers
+     * Latin, Greek, Cyrillic and Hebrew, and Cairo is used for Arabic, which FreeSans lacks.
+     *
+     * @param array $texts The labels and names the chart will draw.
+     * @return string The path of the font file.
+     */
+    public static function chart_font(array $texts): string {
+        global $CFG;
+
+        $lang = current_language();
+        foreach (["$CFG->dataroot/lang/{$lang}_local/fonts", "$CFG->dataroot/lang/$lang/fonts",
+                "$CFG->dirroot/lang/$lang/fonts", "$CFG->dataroot/lang"] as $dir) {
+            if (file_exists("$dir/default.ttf")) {
+                return "$dir/default.ttf";
+            }
+        }
+
+        foreach ($texts as $text) {
+            if (preg_match('/\p{Arabic}/u', (string) $text)) {
+                return $CFG->dirroot . '/blocks/configurable_reports/lib/pChart2/fonts/Cairo-Regular.ttf';
+            }
+        }
+
+        return "$CFG->libdir/default.ttf";
+    }
 
 }
