@@ -78,6 +78,10 @@ define(
                 $(params.selector).dataTable({
                     'bAutoWidth': false,
                     'sPaginationType': 'full_numbers',
+                    // The report has its own pagination setting, and the page only holds the rows it asks for, so all of
+                    // them are shown at first. Viewers can still pick a page size.
+                    'iDisplayLength': -1,
+                    'aLengthMenu': [[10, 25, 50, 100, -1], [10, 25, 50, 100, M.str.moodle.all]],
                     'fixedHeader': true,
                     'aaSorting': [],
                     'oLanguage': {

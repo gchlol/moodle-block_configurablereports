@@ -62,6 +62,7 @@ function cr_add_jsdatatables(string $cssid, moodle_page $page) {
     $data['selector'] = $cssid;
 
     $page->requires->string_for_js('thousandssep', 'langconfig');
+    $page->requires->string_for_js('all', 'moodle');
     $page->requires->strings_for_js(
         [
             'datatables_sortascending',
