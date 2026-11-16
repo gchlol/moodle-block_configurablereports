@@ -569,7 +569,7 @@ $string['sessionlimittime_help'] = 'The limit between clicks defines if two clic
 $string['excludedeletedusers'] = 'Exclude deleted users (only for SQL reports)';
 
 // Privacy provider.
-$string['privacy:metadata:block_configurable_reports'] = 'The configurable reports block contains customizable course reports.';
+$string['privacy:metadata:block_configurable_reports'] = 'The configurable reports block contains customizable course reports. Reports are considered to be owned by the institution: when the user who created a report is deleted, the report is kept and only the link to its creator is removed. The name, description and configuration of the report are kept as they are, and may contain text written by its creator.';
 $string['privacy:metadata:block_configurable_reports:courseid'] = 'Course ID';
 $string['privacy:metadata:block_configurable_reports:ownerid'] = 'The ID of the user who created the report';
 $string['privacy:metadata:block_configurable_reports:visible'] = 'Whether the report is visible or not';
@@ -578,7 +578,7 @@ $string['privacy:metadata:block_configurable_reports:name'] = 'The name of the r
 $string['privacy:metadata:block_configurable_reports:summary'] = 'The description of the report';
 $string['privacy:metadata:block_configurable_reports:type'] = 'The type of the report';
 $string['privacy:metadata:block_configurable_reports:components'] = 'The configuration of the report. It contains the query,
- the filters...';
+ the filters and any other text written by the creator of the report.';
 $string['privacy:metadata:block_configurable_reports:lastexecutiontime'] = 'Time this report took to run last time it was executed,
  in milliseconds.';
 // Filter forms.
