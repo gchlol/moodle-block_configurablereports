@@ -31,6 +31,14 @@ Instructions to import 'CodeMirror' into Moodle:
 5. Copy all the styles from 'lib/codemirror.css' into the
 "CodeMirror styles" section in 'styles.css'.
 
+   5.a. Prefix every selector (also the ones inside @media print) with
+   '#page-blocks-configurable_reports-editreport ', the page of the SQL editor.
+   Moodle loads styles.css on every page, so unscoped rules would change any other
+   CodeMirror editor on the site.
+
+   5.b. Leave out the '@keyframes blink' rules: nothing in the section uses them and
+   their name is global.
+
 
 6. Execute grunt to compile js
    grunt js

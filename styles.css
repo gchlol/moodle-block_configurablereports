@@ -1,5 +1,4 @@
-/* TODO This is not strict to the plugin scope */
-
+/* The SQL editor is always left to right, also in RTL languages. */
 #page-blocks-configurable_reports-editreport.dir-rtl .CodeMirror {
     direction: ltr;
     text-align: left;
@@ -368,7 +367,8 @@
     padding: 0 4px; /* Horizontal padding of content */
 }
 
-#page-blocks-configurable_reports-editreport .CodeMirror-scrollbar-filler, #page-blocks-configurable_reports-editreport .CodeMirror-gutter-filler {
+#page-blocks-configurable_reports-editreport .CodeMirror-scrollbar-filler,
+#page-blocks-configurable_reports-editreport .CodeMirror-gutter-filler {
     background-color: white; /* The little square between H and V scrollbars */
 }
 
@@ -438,36 +438,6 @@
     caret-color: transparent;
 }
 
-@-moz-keyframes blink {
-    0% {
-    }
-    50% {
-        background-color: transparent;
-    }
-    100% {
-    }
-}
-
-@-webkit-keyframes blink {
-    0% {
-    }
-    50% {
-        background-color: transparent;
-    }
-    100% {
-    }
-}
-
-@keyframes blink {
-    0% {
-    }
-    50% {
-        background-color: transparent;
-    }
-    100% {
-    }
-}
-
 /* Can style cursor different in overwrite (non-insert) mode */
 #page-blocks-configurable_reports-editreport .CodeMirror-overwrite .CodeMirror-cursor {
 }
@@ -511,7 +481,8 @@
     color: #292;
 }
 
-#page-blocks-configurable_reports-editreport .cm-header, #page-blocks-configurable_reports-editreport .cm-strong {
+#page-blocks-configurable_reports-editreport .cm-header,
+#page-blocks-configurable_reports-editreport .cm-strong {
     font-weight: bold;
 }
 
@@ -553,7 +524,8 @@
     color: #05a;
 }
 
-#page-blocks-configurable_reports-editreport .cm-s-default .cm-variable-3, #page-blocks-configurable_reports-editreport .cm-s-default .cm-type {
+#page-blocks-configurable_reports-editreport .cm-s-default .cm-variable-3,
+#page-blocks-configurable_reports-editreport .cm-s-default .cm-type {
     color: #085;
 }
 
@@ -663,7 +635,10 @@
 /* The fake, visible scrollbars. Used to force redraw during scrolling
    before actual scrolling happens, thus preventing shaking and
    flickering artifacts. */
-#page-blocks-configurable_reports-editreport .CodeMirror-vscrollbar, #page-blocks-configurable_reports-editreport .CodeMirror-hscrollbar, #page-blocks-configurable_reports-editreport .CodeMirror-scrollbar-filler, #page-blocks-configurable_reports-editreport .CodeMirror-gutter-filler {
+#page-blocks-configurable_reports-editreport .CodeMirror-vscrollbar,
+#page-blocks-configurable_reports-editreport .CodeMirror-hscrollbar,
+#page-blocks-configurable_reports-editreport .CodeMirror-scrollbar-filler,
+#page-blocks-configurable_reports-editreport .CodeMirror-gutter-filler {
     position: absolute;
     z-index: 6;
     display: none;
@@ -852,11 +827,15 @@
     cursor: crosshair;
 }
 
-#page-blocks-configurable_reports-editreport .CodeMirror-line::selection, #page-blocks-configurable_reports-editreport .CodeMirror-line > span::selection, #page-blocks-configurable_reports-editreport .CodeMirror-line > span > span::selection {
+#page-blocks-configurable_reports-editreport .CodeMirror-line::selection,
+#page-blocks-configurable_reports-editreport .CodeMirror-line > span::selection,
+#page-blocks-configurable_reports-editreport .CodeMirror-line > span > span::selection {
     background: #d7d4f0;
 }
 
-#page-blocks-configurable_reports-editreport .CodeMirror-line::-moz-selection, #page-blocks-configurable_reports-editreport .CodeMirror-line > span::-moz-selection, #page-blocks-configurable_reports-editreport .CodeMirror-line > span > span::-moz-selection {
+#page-blocks-configurable_reports-editreport .CodeMirror-line::-moz-selection,
+#page-blocks-configurable_reports-editreport .CodeMirror-line > span::-moz-selection,
+#page-blocks-configurable_reports-editreport .CodeMirror-line > span > span::-moz-selection {
     background: #d7d4f0;
 }
 
