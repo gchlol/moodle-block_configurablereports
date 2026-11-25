@@ -30,6 +30,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
+require_once($CFG->dirroot . '/blocks/configurable_reports/locallib.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/filter.class.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/plugin.class.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/components/filters/fuserfield/plugin.class.php');
@@ -132,6 +133,59 @@ final class fuserfield_sql_test extends advanced_testcase {
         $this->assertStringNotContainsString('%%', $sql);
         $this->assertSame([], $params);
         $this->assertNotEmpty($DB->get_records_sql($sql, $params));
+    }
+
+    /**
+     * The query of issue #311: two custom profile fields, each joined on its own alias.
+     *
+     * @param string $placeholders The placeholders after "WHERE 1 = 1".
+     * @return string
+     */
+    private function two_profile_fields_sql(string $placeholders): string {
+        return "SELECT u.id FROM {user} u
+                  JOIN (SELECT d.userid, d.data AS dept FROM {user_info_data} d
+                          JOIN {user_info_field} f ON f.id = d.fieldid AND f.shortname = 'dept') pd ON pd.userid = u.id
+                  JOIN (SELECT d.userid, d.data AS site FROM {user_info_data} d
+                          JOIN {user_info_field} f ON f.id = d.fieldid AND f.shortname = 'site') ps ON ps.userid = u.id
+                 WHERE 1 = 1 {$placeholders}";
+    }
+
+    /**
+     * Issue #311: an empty filter removed every plain placeholder, so the filter after it had none left.
+     * Plain placeholders go to the filters in the order of the Filters tab, empty or not.
+     */
+    public function test_plain_placeholders_go_to_the_filters_in_order(): void {
+        $sql = $this->two_profile_fields_sql('%%FILTER_USERS:pd.dept%% %%FILTER_USERS:ps.site%%');
+
+        [$result, , $names] = $this->run_filters($sql, ['profile_dept' => '', 'profile_site' => 'North']);
+        $this->assertSame(['ana'], $names);
+        $this->assertStringContainsString('ps.site', $result);
+        $this->assertStringNotContainsString('pd.dept', $result);
+
+        [, , $names] = $this->run_filters($sql, ['profile_dept' => 'Sales', 'profile_site' => '']);
+        $this->assertSame(['bob'], $names);
+
+        [, , $names] = $this->run_filters($sql, ['profile_dept' => 'Engineering', 'profile_site' => 'North']);
+        $this->assertSame(['ana'], $names);
+
+        // "Engineering" is in both fields, so applying a value to the other column would also return bob.
+        [, , $names] = $this->run_filters($sql, ['profile_dept' => 'Engineering', 'profile_site' => '']);
+        $this->assertSame(['ana'], $names);
+    }
+
+    /**
+     * Issue #311: a filter with its own named placeholder does not take a plain one, empty or not, so the plain
+     * placeholder is left for the filter it is meant for.
+     */
+    public function test_a_named_placeholder_is_used_before_a_plain_one(): void {
+        $sql = $this->two_profile_fields_sql('%%FILTER_USERS:ps.site%% %%FILTER_USERS_profile_dept:pd.dept%%');
+
+        [, , $names] = $this->run_filters($sql, ['profile_dept' => 'Sales', 'profile_site' => '']);
+        $this->assertSame(['bob'], $names);
+
+        [$result, , $names] = $this->run_filters($sql, ['profile_dept' => '', 'profile_site' => 'North']);
+        $this->assertSame(['ana'], $names);
+        $this->assertStringNotContainsString('%%', $result);
     }
 
     /**

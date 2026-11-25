@@ -146,6 +146,44 @@ class fuserfield_filter_test extends advanced_testcase {
     }
 
     /**
+     * Issue #312: the custom profile field options sent the formatted value, which has "&amp;" for "&",
+     * so picking one never matched what is stored.
+     */
+    public function test_custom_profile_field_options_send_the_stored_value(): void {
+        global $CFG;
+        require_once($CFG->libdir . '/formslib.php');
+
+        $generator = $this->getDataGenerator();
+        $generator->create_custom_profile_field([
+            'datatype' => 'text',
+            'shortname' => 'unit',
+            'name' => 'Unit',
+        ]);
+        $user = $generator->create_user(['profile_field_unit' => 'Health & Human Services']);
+
+        $report = clone $this->report;
+        $report->type = 'sql';
+        $filter = new \plugin_fuserfield($report);
+
+        $mform = new \MoodleQuickForm('f', 'post', '');
+        $filter->print_filter($mform, (object) ['field' => 'profile_unit']);
+
+        $values = [];
+        foreach ($mform->getElement('filter_fuserfield_profile_unit')->_options as $option) {
+            if ($option['attr']['value'] !== '') {
+                $values[] = base64_decode($option['attr']['value']);
+            }
+        }
+        $this->assertSame(['Health & Human Services'], $values);
+
+        // The value the option sends finds the user.
+        $_GET['filter_fuserfield_profile_unit'] = base64_encode($values[0]);
+        $result = $this->filter->execute([$user->id], (object) ['field' => 'profile_unit']);
+        unset($_GET['filter_fuserfield_profile_unit']);
+        $this->assertEquals([$user->id], array_values($result));
+    }
+
+    /**
      * Build the city filter for a SQL report and return the labels it offers.
      *
      * @param int $excludedeleted
