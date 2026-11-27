@@ -105,4 +105,39 @@ final class sql_execution_test extends advanced_testcase {
             $this->assertSame(get_string('sqlexecutionstate_disabled', 'block_configurable_reports'), $state);
         }
     }
+
+    /**
+     * With the remote database set, statements that write data run there too, never on the Moodle database.
+     */
+    public function test_writes_use_remote_database(): void {
+        global $CFG, $DB, $SITE, $USER;
+
+        set_config('sqlsecurity', 0, 'block_configurable_reports');
+        $CFG->block_configurable_reports_enable_sql_execution = 1;
+        foreach (['dbhost' => 'remotehost', 'dbname' => 'remote', 'dbuser' => 'reports', 'dbpass' => 'secret'] as $name => $value) {
+            set_config($name, $value, 'block_configurable_reports');
+        }
+
+        $sql = "INSERT INTO prefix_config_plugins (plugin, name, value) VALUES ('block_configurable_reports', 'remotetest', '1')";
+        $remotedb = $this->createMock(\moodle_database::class);
+        $remotedb->expects($this->once())->method('execute')
+            ->with(str_replace('prefix_', $CFG->prefix, $sql))->willReturn(true);
+        $connection = new \ReflectionProperty(\report_base::class, 'remotedbconnection');
+        $connection->setAccessible(true);
+        $connection->setValue(null, $remotedb);
+
+        $this->setAdminUser();
+        $report = (object) [
+            'courseid' => $SITE->id, 'ownerid' => $USER->id, 'visible' => 1, 'name' => 'Remote write', 'summary' => '',
+            'type' => 'sql', 'components' => cr_serialize([]), 'remote' => 0,
+        ];
+        $report->id = $DB->insert_record('block_configurable_reports', $report);
+        try {
+            (new \report_sql($DB->get_record('block_configurable_reports', ['id' => $report->id])))->execute_query($sql);
+        } finally {
+            $connection->setValue(null, null);
+        }
+
+        $this->assertFalse(get_config('block_configurable_reports', 'remotetest'));
+    }
 }

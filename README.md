@@ -45,7 +45,9 @@ site administration:
 - Statements that write data (`INSERT` and `CREATE`) only run when the *SQL
   Security* setting is off and `config.php` sets
   `$CFG->block_configurable_reports_enable_sql_execution`. They do not run
-  read only, so leave that line out of `config.php` unless you need it.
+  read only, so leave that line out of `config.php` unless you need it. With
+  a remote database set (below), they run there too, so a read only account
+  refuses them.
 
 ### A read only database account for reports
 

@@ -418,9 +418,11 @@ class report_sql extends report_base {
                 // Statements writing data have no rows to look at.
                 return false;
             }
-            // Run special (dangerous) queries directly.
+            // Run special (dangerous) queries directly, on the report database: when the remote one is set, its
+            // account decides whether they can write, as for any other report query.
             $this->reportlimit = 0;
-            $results = $DB->execute($sql, $params);
+            $db = self::get_remote_connection() ?? $DB;
+            $results = $db->execute($sql, $params);
         } else {
             // Moodle adds its own LIMIT, so a query ending in LIMIT n [OFFSET m] would get two of them.
             // Take the query's limit out and pass it to Moodle instead, never above the report limit.
