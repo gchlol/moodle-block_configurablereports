@@ -56,4 +56,23 @@ abstract class filter_base extends plugin_base {
     protected function narrow_to(array $finalelements, $value): array {
         return in_array($value, $finalelements) ? [$value] : [];
     }
+
+    /**
+     * Build a valid named SQL param from a placeholder, such as "FILTER_SEARCHTEXT_name:concat(u.firstname, u.lastname)".
+     *
+     * Moodle only accepts letters, digits and underscores, up to 63 characters, so a long field expression is cut
+     * short and a hash of the full text keeps the name unique. The name stays at 40 characters or fewer, which
+     * leaves room for a suffix such as "_0", "_1" for the values of an "in" operator.
+     *
+     * @param string $prefix Starts the name, e.g. "searchtext_". Must start with a letter.
+     * @param string $source The text the param belongs to, usually the placeholder or the field expression.
+     * @return string
+     */
+    protected function sql_param_name(string $prefix, string $source): string {
+        $name = strtolower($prefix . preg_replace('/[^a-z0-9_]/i', '_', $source));
+        if (strlen($name) <= 40) {
+            return $name;
+        }
+        return substr($name, 0, 23) . '_' . substr(md5($source), 0, 16);
+    }
 }

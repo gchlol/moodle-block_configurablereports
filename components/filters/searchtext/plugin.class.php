@@ -147,8 +147,8 @@ class plugin_searchtext extends filter_base {
                 throw new moodle_exception('nosuchoperator');
             }
 
-            // The field may be "alias.column", which is not a valid named param.
-            $paramname = 'searchtext_' . strtolower(preg_replace('/[^a-z0-9_]/i', '_', $filterstrmatch . '_' . $field));
+            // The field may be "alias.column" or an expression like "concat(...)", which is not a valid named param.
+            $paramname = $this->sql_param_name('searchtext_', $filterstrmatch . '_' . $field);
 
             if ($operator === '~') {
                 // "Contains", case-insensitive, like 5.2 (LIKE '%text%' / ILIKE on PostgreSQL).

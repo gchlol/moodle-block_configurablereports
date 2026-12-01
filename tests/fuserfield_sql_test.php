@@ -225,6 +225,24 @@ final class fuserfield_sql_test extends advanced_testcase {
     }
 
     /**
+     * Issue #313: a long field expression still gives a param name Moodle accepts (63 characters at most).
+     */
+    public function test_long_field_expression(): void {
+        $sql = "SELECT u.id FROM {user} u
+                 WHERE u.deleted = 0 %%FILTER_USERS_city:concat(u.city ,' ',u.description ):~%%";
+
+        [$sql, $params, $names] = $this->run_filters($sql, ['city' => 'Oberhausen Likes']);
+
+        $this->assertSame(['ana'], $names);
+        $this->assertSame(['%Oberhausen Likes%'], array_values($params));
+        $this->assertStringNotContainsString('%%', $sql);
+        foreach (array_keys($params) as $name) {
+            $this->assertMatchesRegularExpression('/^[a-z][a-z0-9_]*$/', $name);
+            $this->assertLessThanOrEqual(63, strlen($name));
+        }
+    }
+
+    /**
      * Two profile field filters on the same column alias get distinct params.
      */
     public function test_two_profile_fields_do_not_share_params(): void {
