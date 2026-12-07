@@ -17,9 +17,6 @@
 namespace block_configurable_reports\event;
 
 use coding_exception;
-use context;
-use core\event\base;
-use moodle_url;
 use stdClass;
 
 /**
@@ -34,33 +31,15 @@ use stdClass;
  * @author     Yucheng Zhu
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class report_run_started extends base {
+class report_run_started extends report_event {
     /**
      * Initialises the event metadata for a report run start event.
      *
      * @return void Sets the CRUD action, education level, and source table for the event.
      */
     protected function init(): void {
+        parent::init();
         $this->data['crud'] = 'r';
-        $this->data['edulevel'] = static::LEVEL_PARTICIPATING;
-        $this->data['objecttable'] = 'block_configurable_reports';
-    }
-
-    /**
-     * Creates a report run started event from a report record.
-     *
-     * @param context $context The context where the report is being run.
-     * @param stdClass $report The report record containing the report ID and name.
-     * @return static The created report run started event instance.
-     */
-    public static function create_from_report(context $context, stdClass $report): base {
-        return static::create([
-            'context' => $context,
-            'objectid' => $report->id,
-            'other' => [
-                'reportname' => format_string($report->name),
-            ],
-        ]);
     }
 
     /**
@@ -78,35 +57,9 @@ class report_run_started extends base {
      * @return string The localised event description.
      */
     public function get_description(): string {
-        $data = new stdClass();
-        $data->userid = $this->userid;
-        $data->reportname = $this->other['reportname'];
-        $data->objectid = $this->objectid;
-        return get_string('event:reportrunstarted:desc', 'block_configurable_reports', $data);
-    }
-
-    /**
-     * Validates that the event contains the required report data.
-     *
-     * @return void Validates the event data before the event is triggered.
-     * @throws coding_exception If the report ID or report name is missing from the event data.
-     */
-    protected function validate_data(): void {
-        parent::validate_data();
-        if (!isset($this->objectid)) {
-            throw new coding_exception('The \'objectid\' must be set.');
-        }
-        if (!isset($this->other['reportname'])) {
-            throw new coding_exception('The \'reportname\' must be set in other.');
-        }
-    }
-
-    /**
-     * Gets the report URL related to the event.
-     *
-     * @return moodle_url The URL of the report view page for this event.
-     */
-    public function get_url(): moodle_url {
-        return new moodle_url('/blocks/configurable_reports/viewreport.php', ['id' => $this->objectid]);
+        return get_string('event:reportrunstarted:desc', 'block_configurable_reports', (object) [
+            'userid'   => $this->userid,
+            'objectid' => $this->objectid,
+        ]);
     }
 }

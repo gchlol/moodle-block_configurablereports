@@ -81,7 +81,7 @@ if ($download && $report->type === "sql") {
 }
 
 // GCHLOL: Log the report run before executing the report query.
-\block_configurable_reports\event\report_run_started::create_from_report($context, $report)->trigger();
+\block_configurable_reports\event\report_run_started::create_from_report($report, $context)->trigger();
 // GCHLOL ends.
 
 $reportclass->create_report();
