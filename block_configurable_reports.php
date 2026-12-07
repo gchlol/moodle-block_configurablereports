@@ -75,9 +75,7 @@ class block_configurable_reports extends block_list {
      **/
     public function applicable_formats(): array {
         return [
-            'site' => true,
-            'course' => true,
-            'my' => true,
+            'all' => true, // GCHLOL: Change formats to "all".
         ];
     }
 
