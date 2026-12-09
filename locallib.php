@@ -728,7 +728,7 @@ function cr_import_xml(string $xml, object $course) {
 
         $newreport->courseid = $course->id;
         $newreport->ownerid = $USER->id;
-        $newreport->name .= " (" . userdate(time()) . ")";
+        // GCHLOL: Dont append time. $newreport->name .= " (" . userdate(time()) . ")";
 
         if (!$newreportid = $DB->insert_record('block_configurable_reports', $newreport)) {
             return false;
