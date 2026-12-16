@@ -49,7 +49,9 @@ M.block_configurable_reports = {
 
                     for (var prop in response) {
                         if (response.hasOwnProperty(prop)) {
-                            select_reportnames.appendChild(create_option(response[prop]["git_url"], response[prop]["name"]));
+                            // GCHLOL: Fix github import.
+                            let option = Y.Node.create('<option value=' + encodeURIComponent(response[prop]["path"]) + '>' + response[prop]["name"] + '</option>');
+                            select_reportnames.appendChild(option);
                         }
                     }
                 },
@@ -68,7 +70,7 @@ M.block_configurable_reports = {
         if (path === '-1' || path === '') {
             return;
         }
-        location.href = location.href + "&importurl=" + encodeURIComponent(path) + "&sesskey=" + M.cfg.sesskey;
+        location.href = location.href + "&importpath=" + encodeURIComponent(path) + "&sesskey=" + M.cfg.sesskey; // GCHLOL: Change to import path.
     }
 }
 
