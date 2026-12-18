@@ -29,7 +29,7 @@ require_once('import_form.php');
 
 $courseid = optional_param('courseid', SITEID, PARAM_INT);
 $importurl = optional_param('importurl', '', PARAM_RAW);
-$importpath = optional_param('importpath', '', PARAM_RAW); // GCHLOL: Add import path.
+$importpath = optional_param('importpath', '', PARAM_PATH); // GCHLOL: Add import path.
 
 if (!$course = $DB->get_record("course", ['id' => $courseid])) {
     throw new moodle_exception("No such course id");
