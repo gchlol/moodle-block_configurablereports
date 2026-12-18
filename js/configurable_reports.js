@@ -49,9 +49,7 @@ M.block_configurable_reports = {
 
                     for (var prop in response) {
                         if (response.hasOwnProperty(prop)) {
-                            // GCHLOL: Fix github import.
-                            let option = Y.Node.create('<option value=' + encodeURIComponent(response[prop]["path"]) + '>' + response[prop]["name"] + '</option>');
-                            select_reportnames.appendChild(option);
+                            select_reportnames.appendChild(create_option(encodeURIComponent(response[prop]["path"]), response[prop]["path"])); // GCHLOL: Fix github import.
                         }
                     }
                 },
