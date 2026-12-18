@@ -250,7 +250,7 @@ class plugin_fuserfield extends filter_base {
                         $sql .= " AND userid $usql";
                         $params = array_merge($params, $userparams);
                     } else if ($excludedeleted) {
-                        $sql .= " AND userid IN (SELECT id FROM {user} WHERE deleted = 0)";
+                        $sql .= " AND userid IN (SELECT id FROM {user} WHERE deleted = 0 AND suspended = 0)"; // GCHLOL: Exclude suspended users.
                     }
 
                     if ($infodata = $remotedb->get_records_sql($sql . $order, $params)) {
@@ -268,7 +268,7 @@ class plugin_fuserfield extends filter_base {
                     [$usql, $params] = $remotedb->get_in_or_equal($userlist);
                     $sql .= " WHERE id $usql";
                 } else if ($excludedeleted) {
-                    $sql .= " WHERE deleted = 0";
+                    $sql .= " WHERE deleted = 0 AND suspended = 0"; // GCHLOL: Exclude suspended users.
                 }
                 $sql .= " ORDER BY ufield ASC";
 
