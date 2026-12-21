@@ -44,7 +44,9 @@ class import_form extends moodleform {
 
         $mform->addElement('header', 'importreport', get_string('importreport', 'block_configurable_reports'));
 
-        $mform->addElement('filepicker', 'userfile', get_string('file'));
+        // Exported reports are small XML files.
+        $mform->addElement('filepicker', 'userfile', get_string('file'), null,
+            ['accepted_types' => ['.xml'], 'maxbytes' => 1048576]);
         $mform->setType('userfile', PARAM_FILE);
         $mform->addRule('userfile', null, 'required');
 
