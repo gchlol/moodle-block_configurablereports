@@ -488,6 +488,19 @@ final class security_test extends advanced_testcase {
     }
 
     /**
+     * The report types of a plugin come from the plugin, and unknown plugins support none.
+     */
+    public function test_component_plugin_reporttypes(): void {
+        $report = (object) ['id' => 0, 'courseid' => SITEID, 'type' => 'users', 'components' => ''];
+
+        $this->assertSame(['courses'], cr_get_component_plugin_reporttypes('columns', 'coursefield', $report));
+        $this->assertSame(['users'], cr_get_component_plugin_reporttypes('columns', 'userfield', $report));
+        $this->assertSame([], cr_get_component_plugin_reporttypes('columns', 'cuserfield', $report));
+        $this->assertSame([], cr_get_component_plugin_reporttypes('columns', '../../evil', $report));
+        $this->assertSame([], cr_get_component_plugin_reporttypes('unknown', 'userfield', $report));
+    }
+
+    /**
      * Reports stored with plugins of other report types, such as old imports, do not run them.
      */
     public function test_report_skips_plugins_of_other_report_types(): void {

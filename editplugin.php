@@ -88,7 +88,8 @@ $PAGE->set_url('/blocks/configurable_reports/editplugin.php', ['id' => $id, 'com
 $cdata = null;
 $plugin = '';
 if (!$cid) {
-    if (filetype($CFG->dirroot . '/blocks/configurable_reports/components/' . $comp . '/' . $pname) === 'dir') {
+    // Only the plugins that the component menu offers for the report type can be added.
+    if (in_array($report->type, cr_get_component_plugin_reporttypes($comp, $pname, $report), true)) {
         $plugin = $pname;
     }
 } else {
