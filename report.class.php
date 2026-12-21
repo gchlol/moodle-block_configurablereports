@@ -286,6 +286,17 @@ abstract class report_base {
     }
 
     /**
+     * The report summary, formatted in its own format and in the course of the report.
+     *
+     * @param moodle_page $moodlepage
+     * @return string
+     */
+    public function format_summary(moodle_page $moodlepage): string {
+        return format_text($this->config->summary ?? '', $this->config->summaryformat ?? FORMAT_MOODLE,
+            ['context' => $this->get_home_context() ?? $moodlepage->context]);
+    }
+
+    /**
      * add_filter_elements
      *
      * @param MoodleQuickForm $mform
@@ -968,7 +979,7 @@ abstract class report_base {
         ];
         $replace = [
             format_string($this->config->name),
-            format_text($this->config->summary),
+            $this->format_summary($moodlepage),
             $this->print_graphs(true),
             $this->print_export_options(true),
             $calculations,
@@ -1084,7 +1095,7 @@ abstract class report_base {
         }
 
         echo '<div class="centerpara">';
-        echo format_text($this->config->summary);
+        echo $this->format_summary($moodlepage);
         echo '</div>';
 
         $this->print_filters();

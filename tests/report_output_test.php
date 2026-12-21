@@ -175,6 +175,25 @@ final class report_output_test extends advanced_testcase {
 
 
     /**
+     * The summary is formatted in the format it was saved in.
+     */
+    public function test_summary_uses_its_format(): void {
+        global $PAGE;
+
+        $this->resetAfterTest();
+        $PAGE->set_url('/blocks/configurable_reports/viewreport.php');
+
+        $markdown = $this->report(['summary' => '**bold**', 'summaryformat' => FORMAT_MARKDOWN]);
+        $this->assertStringContainsString('<strong>bold</strong>', $markdown->format_summary($PAGE));
+
+        $plain = $this->report(['summary' => '<b>tag</b>', 'summaryformat' => FORMAT_PLAIN]);
+        $this->assertStringContainsString('&lt;b&gt;tag&lt;/b&gt;', $plain->format_summary($PAGE));
+
+        $html = $this->report(['summary' => '<p onclick="alert(1)">Text</p>', 'summaryformat' => FORMAT_HTML]);
+        $this->assertStringNotContainsString('onclick', $html->format_summary($PAGE));
+    }
+
+    /**
      * The print link is handled by the AMD module, not by an inline script or a javascript: URL.
      */
     public function test_print_link_has_no_inline_javascript(): void {
