@@ -104,12 +104,7 @@ $PAGE->navbar->add(get_string('managereports', 'block_configurable_reports'));
 $PAGE->set_title($title);
 $PAGE->set_heading($title);
 $PAGE->set_cacheable(true);
-$jsmodule = [
-    'name' => 'block_configurable_reports',
-    'fullpath' => '/blocks/configurable_reports/js/configurable_reports.js',
-    'requires' => ['io'],
-];
-$PAGE->requires->js_init_call('M.block_configurable_reports.loadReportCategories', null, false, $jsmodule);
+$PAGE->requires->js_call_amd('block_configurable_reports/main', 'repository_import');
 
 echo $OUTPUT->header();
 
@@ -234,17 +229,11 @@ if ($userandrepo = get_config('block_configurable_reports', 'crrepository')) {
     $reportcategories = ['' => '...'];
     echo get_string('categories', 'block_configurable_reports');
 
-    $attrs = [
-        'onchange' => 'M.block_configurable_reports.onchange_crreportcategories(this,"' . sesskey() . '")',
-        'id' => 'id_crreportcategories',
-    ];
+    $attrs = ['id' => 'id_crreportcategories'];
     echo html_writer::select($reportcategories, 'crreportcategories', '', null, $attrs);
     echo get_string('report', 'block_configurable_reports');
 
-    $attrs = [
-        'onchange' => 'M.block_configurable_reports.onchange_crreportnames(this,"' . sesskey() . '")',
-        'id' => 'id_crreportnames',
-    ];
+    $attrs = ['id' => 'id_crreportnames'];
     echo html_writer::select([], 'crreportnames', '', [], $attrs);
 
     echo html_writer::end_tag('fieldset');

@@ -1046,7 +1046,8 @@ abstract class report_base {
         if ($this->config->displayprintbutton) {
             echo '<div class="centerpara"><br />';
             echo $OUTPUT->pix_icon('print', get_string('printreport', 'block_configurable_reports'), 'block_configurable_reports');
-            echo "&nbsp;<a href=\"javascript: printDiv('printablediv')\">".get_string('printreport', 'block_configurable_reports')."</a>";
+            echo '&nbsp;' . html_writer::link('#', get_string('printreport', 'block_configurable_reports'),
+                ['data-action' => 'block_configurable_reports-print', 'data-target' => 'printablediv']);
             echo "</div>\n";
         }
     }
@@ -1061,7 +1062,7 @@ abstract class report_base {
         global $OUTPUT;
 
         if ($this->config->displayprintbutton) {
-            cr_print_js_function();
+            $moodlepage->requires->js_call_amd('block_configurable_reports/main', 'print_report');
         }
         $components = cr_unserialize($this->config->components);
 
@@ -1149,7 +1150,8 @@ abstract class report_base {
         if ($this->config->displayprintbutton) {
             echo '<div class="centerpara"><br />';
             echo $OUTPUT->pix_icon('print', get_string('printreport', 'block_configurable_reports'), 'block_configurable_reports');
-            echo "&nbsp;<a href=\"javascript: printDiv('printablediv')\">".get_string('printreport', 'block_configurable_reports')."</a>";
+            echo '&nbsp;' . html_writer::link('#', get_string('printreport', 'block_configurable_reports'),
+                ['data-action' => 'block_configurable_reports-print', 'data-target' => 'printablediv']);
             echo "</div>\n";
         }
     }

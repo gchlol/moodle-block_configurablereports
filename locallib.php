@@ -24,33 +24,6 @@
  */
 
 /**
- * cr_print_js_function
- *
- * @return void
- */
-function cr_print_js_function() {
-    echo '<script>
-        function printDiv(id) {
-            let cdiv, tmpw;
-
-            cdiv = document.getElementById(id);
-            tmpw = window.open(" ", "Print");
-
-            tmpw.document.open();
-            tmpw.document.write(\'<html><body>\');
-            tmpw.document.write(cdiv.innerHTML);
-            tmpw.document.write(\'</body></html>\');
-            tmpw.document.close();
-
-            setTimeout(function() {
-                tmpw.print();
-                tmpw.close();
-            }, 1000);
-        }
-    </script>';
-}
-
-/**
  * cr_add_jsdatatables
  *
  * @param string $cssid

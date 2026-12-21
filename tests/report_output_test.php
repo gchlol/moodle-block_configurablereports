@@ -173,4 +173,23 @@ final class report_output_test extends advanced_testcase {
         $this->assertSame('םולש', $report->chart_text('שלום'));
     }
 
+
+    /**
+     * The print link is handled by the AMD module, not by an inline script or a javascript: URL.
+     */
+    public function test_print_link_has_no_inline_javascript(): void {
+        global $PAGE;
+
+        $this->resetAfterTest();
+        $PAGE->set_url('/blocks/configurable_reports/viewreport.php');
+
+        ob_start();
+        $this->report(['displayprintbutton' => 1, 'lastexecutiontime' => 0])->print_report_page($PAGE);
+        $html = ob_get_clean();
+
+        $this->assertStringContainsString('data-action="block_configurable_reports-print"', $html);
+        $this->assertStringNotContainsString('javascript:', $html);
+        $this->assertStringNotContainsString('<script', $html);
+        $this->assertStringContainsString('block_configurable_reports/main', $PAGE->requires->get_end_code());
+    }
 }

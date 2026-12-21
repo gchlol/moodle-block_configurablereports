@@ -57,8 +57,6 @@ $PAGE->set_url('/blocks/configurable_reports/editreport.php', ['id' => $id, 'com
 $PAGE->set_context($context);
 $PAGE->set_pagelayout('incourse');
 
-$PAGE->requires->js('/blocks/configurable_reports/js/configurable_reports.js');
-
 $hasreportscap = has_capability('block/configurable_reports:managereports', $context);
 if (!$hasreportscap && !has_capability('block/configurable_reports:manageownreports', $context)) {
     throw new moodle_exception('badpermissions', 'block_configurable_reports');
@@ -210,10 +208,11 @@ if ($compclass->plugins) {
     $attributes = ['id' => 'menuplugin'];
 
     echo html_writer::select($optionsplugins, 'plugin', '', ['' => get_string('choose')], $attributes);
-    $OUTPUT->add_action_handler(
-        new component_action('change', 'menuplugin', ['url' => "editplugin.php?id=" . $id . "&comp=" . $comp . "&sesskey=" . sesskey() . "&pname="]),
-        'menuplugin'
-    );
+    // Plugins without a form are added as soon as they are chosen, so the URL carries the sesskey.
+    $pluginurl = new moodle_url('/blocks/configurable_reports/editplugin.php',
+        ['id' => $id, 'comp' => $comp, 'sesskey' => sesskey()]);
+    $PAGE->requires->js_call_amd('block_configurable_reports/main', 'select_redirect',
+        [['selectid' => 'menuplugin', 'url' => $pluginurl->out(false), 'param' => 'pname']]);
     echo '</p>';
     echo '</div>';
 }

@@ -39,7 +39,7 @@ class reportcolumn_form extends moodleform {
      * Form definition
      */
     public function definition(): void {
-        global $CFG;
+        global $PAGE;
 
         $mform =& $this->_form;
         $mform->addElement('header', 'crformheader', get_string('reportcolumn', 'block_configurable_reports'), '');
@@ -58,11 +58,15 @@ class reportcolumn_form extends moodleform {
             }
         }
 
-        $furl = "$CFG->wwwroot/blocks/configurable_reports/editplugin.php?id=" . $this->_customdata['report']->id .
-            "&comp=columns&pname=reportcolumn";
-        $options = ['onchange' => 'location.href="' . $furl . '&reportid="+document.getElementById("id_reportid").value'];
+        $options = [];
         if ($actualrid) {
             $options['disabled'] = 'disabled';
+        } else {
+            // Choosing the report reloads the form with the columns of that report.
+            $furl = new moodle_url('/blocks/configurable_reports/editplugin.php',
+                ['id' => $this->_customdata['report']->id, 'comp' => 'columns', 'pname' => 'reportcolumn']);
+            $PAGE->requires->js_call_amd('block_configurable_reports/main', 'select_redirect',
+                [['selectid' => 'id_reportid', 'url' => $furl->out(false), 'param' => 'reportid']]);
         }
 
         $mform->addElement('select', 'reportid', get_string('report', 'block_configurable_reports'), $reportoptions, $options);

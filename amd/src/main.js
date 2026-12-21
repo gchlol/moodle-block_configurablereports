@@ -13,6 +13,9 @@ define(
         // textarea's own value is not enough once CodeMirror has taken it over.
         var remoteeditor = null;
 
+        // Whether the print link handler is already listening.
+        var printregistered = false;
+
         /**
          * Ask one of the plugin's AJAX scripts for a category listing or a report.
          *
@@ -54,6 +57,30 @@ define(
             element.value = value;
             element.textContent = text;
             return element;
+        };
+
+        /**
+         * The values of a list the plugin's AJAX scripts answer with. PHP encodes an array with gaps in its keys
+         * as an object.
+         *
+         * @param {Array|Object} list
+         * @return {Array}
+         */
+        var values = function(list) {
+            return Array.isArray(list) ? list : Object.values(list || {});
+        };
+
+        /**
+         * Go to a URL with one more parameter.
+         *
+         * @param {String} url
+         * @param {String} name
+         * @param {String} value
+         */
+        var gotoWithParam = function(url, name, value) {
+            var target = new URL(url, window.location.href);
+            target.searchParams.set(name, value);
+            window.location.href = target.toString();
         };
 
         return {
@@ -182,6 +209,95 @@ define(
                             return;
                         })
                         .catch(Notification.exception);
+                });
+            },
+            repository_import: function() {
+                var categories = document.getElementById('id_crreportcategories');
+                var reports = document.getElementById('id_crreportnames');
+
+                // Only on the page when a report repository is configured.
+                if (!categories || !reports) {
+                    return;
+                }
+
+                request('repository.php', {action: 'listreports'})
+                    .then(function(list) {
+                        values(list).forEach(function(category) {
+                            categories.appendChild(option(category.path, category.name));
+                        });
+                        return;
+                    })
+                    .catch(Notification.exception);
+
+                categories.addEventListener('change', function() {
+                    while (reports.options.length) {
+                        reports.remove(0);
+                    }
+                    reports.appendChild(option('', '...'));
+
+                    // The placeholder itself names no category to list.
+                    if (!categories.value) {
+                        return;
+                    }
+
+                    request('repository.php', {action: 'listcategory', category: categories.value})
+                        .then(function(list) {
+                            values(list).forEach(function(report) {
+                                reports.appendChild(option(report.git_url, report.name));
+                            });
+                            return;
+                        })
+                        .catch(Notification.exception);
+                });
+
+                reports.addEventListener('change', function() {
+                    // The "..." option is not a report.
+                    if (!reports.value) {
+                        return;
+                    }
+                    var url = new URL(window.location.href);
+                    url.searchParams.set('importurl', reports.value);
+                    url.searchParams.set('sesskey', Config.sesskey);
+                    window.location.href = url.toString();
+                });
+            },
+            select_redirect: function(params) {
+                // Go to the URL with the chosen value, as the add plugin menu and the report column picker do.
+                var select = document.getElementById(params.selectid);
+                if (!select) {
+                    return;
+                }
+                select.addEventListener('change', function() {
+                    if (select.value !== '' && select.value !== '0') {
+                        gotoWithParam(params.url, params.param, select.value);
+                    }
+                });
+            },
+            print_report: function() {
+                if (printregistered) {
+                    return;
+                }
+                printregistered = true;
+                document.addEventListener('click', function(e) {
+                    var button = e.target.closest('[data-action="block_configurable_reports-print"]');
+                    if (!button) {
+                        return;
+                    }
+                    e.preventDefault();
+
+                    var report = document.getElementById(button.dataset.target);
+                    var printwindow = window.open('', 'Print');
+                    if (!report || !printwindow) {
+                        return;
+                    }
+                    printwindow.document.open();
+                    printwindow.document.write('<html><body>' + report.innerHTML + '</body></html>');
+                    printwindow.document.close();
+
+                    setTimeout(function() {
+                        printwindow.print();
+                        printwindow.close();
+                    }, 1000);
                 });
             }
         };
