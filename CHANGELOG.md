@@ -3,6 +3,84 @@
 All notable changes to the Configurable Reports block, newest first. Entries up to
 4.5.0 were kept in `README.txt`, which this file replaces.
 
+## 5.3.4 (2027050406) for Moodle 4.0 and later
+
+_Release date: 21.12.2026_
+
+Requires PHP 8.0 or later.
+
+### Security improvements
+
+This release continues the security work started in 5.3.2. Most changes add
+extra layers of protection around SQL reports, and a few tighten the permission
+checks for users who manage reports. Upgrading is recommended.
+
+- SQL report queries run in a read only database session on PostgreSQL, MySQL
+  and MariaDB, so the database itself refuses any change they try to make. On
+  other databases, a new security check recommends a read only database account
+  for reports.
+- When the remote database settings are filled in, SQL reports always run their
+  queries with that account, including statements that write data, so a read
+  only account refuses them. The README explains how to set one up.
+- Statements that write data (`INSERT` and `CREATE`) still need both the *SQL
+  Security* setting off and
+  `$CFG->block_configurable_reports_enable_sql_execution` in `config.php`. The
+  setting now shows the current state, and the security check warns while they
+  are allowed.
+- Functions that change data, the server or other connections, such as
+  `setval()` or `pg_terminate_backend()`, are refused whatever the *SQL
+  Security* setting.
+- When a SQL report query fails, its author sees a generic message. The database
+  error goes to the server log, and is only shown with developer debugging on.
+- The management capabilities of global reports are checked in the report's own
+  course, and report columns check access to the report they show.
+- Exporting SQL reports as XML requires `managesqlreports`, and report fields can
+  no longer change the structure of the exported XML.
+- Sending e-mail from a report requires `moodle/course:bulkmessaging`, and only
+  reaches users with an active enrolment in the course.
+- Chart data is kept in the session instead of the image URLs, so it no longer
+  ends up in web server and proxy logs.
+
+Changes to check when upgrading:
+
+- Managers of other courses can no longer manage global reports from their own
+  course: the report's own permission rules apply there.
+- With the remote database settings filled in, every SQL report runs there. The
+  "Run on remote db" option is only shown when those settings are filled in,
+  and never for SQL reports.
+- The e-mail button only shows for users with the bulk messaging capability.
+- DataTables shows all the rows of the page by default, and viewers can still
+  pick a page size (CONTRIB-9789).
+- Templates print the record count and the truncation warning after the footer,
+  and the new `##totalrecords##` mark places the count anywhere (CONTRIB-8014).
+
+### Fixes
+
+- GitHub issues #134, #187, #188, #193, #205, #216, #224 and #252, fixed in
+  several exports, filters, SQL report limits and the web service.
+- GitHub issue #307: the privacy provider documents that reports are kept when
+  their creator is deleted.
+- GitHub issue #308: the web service works again on Moodle 4.0 and 4.1.
+- GitHub issue #309: the SQL editor's CodeMirror styles no longer change other
+  editors on the site.
+- GitHub issues #311 and #312: several user field filters in one SQL report each
+  fill their own placeholder, and custom profile field values with "&" match.
+- GitHub issue #313: search text and user field filters work with long field
+  expressions.
+- CONTRIB-7858: charts draw Cyrillic and Hebrew labels.
+- CONTRIB-10231: the help of each report tab shows next to a heading at the top.
+- Site reports and course ids are compared with the site id as core does, so
+  site report managers get the reports of every course again.
+- The course field filter only lists values of the courses the report selects.
+
+### Other changes
+
+- Filters, column forms and calculation summaries no longer load whole tables or
+  run the report query again, and the remote database is connected to once per
+  request.
+- Report filter values are read with the parameter API.
+- The unused user completion column form was removed.
+
 ## 5.3.3 (2027050405) for Moodle 4.0 and later
 
 _Release date: 10.11.2026_
