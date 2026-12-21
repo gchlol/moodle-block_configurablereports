@@ -131,10 +131,8 @@ if (!$download) {
     // Large exports are likely to take their time and memory.
     core_php_time_limit::raise();
     raise_memory_limit(MEMORY_EXTRA);
-    $exportplugin = $CFG->dirroot . '/blocks/configurable_reports/export/' . $format . '/export.php';
-    if (file_exists($exportplugin)) {
-        require_once($exportplugin);
-        export_report($reportclass->finalreport);
+    if ($exporter = \block_configurable_reports\export\base::get($format)) {
+        $exporter->export($reportclass->finalreport);
     }
     die;
 }

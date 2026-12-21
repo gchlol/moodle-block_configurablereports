@@ -36,7 +36,6 @@ require_once($CFG->dirroot . '/blocks/configurable_reports/plugin.class.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/report.class.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/reports/sql/report.class.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/reports/timeline/report.class.php');
-require_once($CFG->dirroot . '/blocks/configurable_reports/export/slk/export.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/components/filters/yearhebrew/plugin.class.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/components/columns/userfield/plugin.class.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/components/columns/coursefield/plugin.class.php');
@@ -609,11 +608,31 @@ final class security_test extends advanced_testcase {
     }
 
     /**
+     * Export formats are classes of the plugin, so a format name cannot load anything else.
+     */
+    public function test_export_formats(): void {
+        foreach (['csv', 'json', 'ods', 'slk', 'xls'] as $format) {
+            $this->assertInstanceOf('\\block_configurable_reports\\export\\' . $format, export\base::get($format));
+        }
+        $this->assertNull(export\base::get('base'));
+        $this->assertNull(export\base::get('pdf'));
+        $this->assertNull(export\base::get('../csv'));
+        $this->assertSame(['csv', 'json', 'ods', 'slk', 'xls'], array_keys(cr_get_export_plugins()));
+
+        // Reports build their tables as html_table, and the spreadsheets get them as plain text.
+        $table = new \html_table();
+        $table->head = ['Name'];
+        $table->data = [['<b>Ann</b>']];
+        $matrix = new \ReflectionMethod(export\csv::class, 'get_matrix');
+        $this->assertSame([['Name'], ['Ann']], $matrix->invoke(new export\csv(), $table));
+    }
+
+    /**
      * Cell values cannot start new SYLK records or fields.
      */
     public function test_slk_cells_are_escaped(): void {
         ob_start();
-        dump_slk_row(["x\nC;Y1;X1;K0;E1+1", 'a;b']);
+        (new \block_configurable_reports\export\slk())->dump_row(["x\nC;Y1;X1;K0;E1+1", 'a;b']);
         $output = ob_get_clean();
 
         $lines = explode("\n", trim($output));

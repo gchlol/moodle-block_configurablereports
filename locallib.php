@@ -82,22 +82,22 @@ function cr_add_jsordering(string $cssid, ?moodle_page $page = null) {
 }
 
 /**
- * urlencode_recursive
+ * Url-encode the strings of a value, in its arrays and objects too.
  *
  * @param mixed $var
  * @return array|mixed|stdClass|string
  */
-function urlencode_recursive($var) {
+function block_configurable_reports_urlencode_recursive($var) {
     if (is_object($var)) {
         $newvar = new stdClass();
         $properties = get_object_vars($var);
         foreach ($properties as $property => $value) {
-            $newvar->$property = urlencode_recursive($value);
+            $newvar->$property = block_configurable_reports_urlencode_recursive($value);
         }
     } else if (is_array($var)) {
         $newvar = [];
         foreach ($var as $property => $value) {
-            $newvar[$property] = urlencode_recursive($value);
+            $newvar[$property] = block_configurable_reports_urlencode_recursive($value);
         }
     } else if (is_string($var)) {
         $newvar = urlencode($var);
@@ -110,22 +110,22 @@ function urlencode_recursive($var) {
 }
 
 /**
- * urldecode_recursive
+ * Url-decode the strings of a value, in its arrays and objects too.
  *
  * @param mixed $var
  * @return mixed
  */
-function urldecode_recursive($var) {
+function block_configurable_reports_urldecode_recursive($var) {
     if (is_object($var)) {
         $newvar = new stdClass();
         $properties = get_object_vars($var);
         foreach ($properties as $property => $value) {
-            $newvar->$property = urldecode_recursive($value);
+            $newvar->$property = block_configurable_reports_urldecode_recursive($value);
         }
     } else if (is_array($var)) {
         $newvar = [];
         foreach ($var as $property => $value) {
-            $newvar[$property] = urldecode_recursive($value);
+            $newvar[$property] = block_configurable_reports_urldecode_recursive($value);
         }
     } else if (is_string($var)) {
         $newvar = urldecode($var);
@@ -216,7 +216,7 @@ function cr_get_my_reports(int $courseid, int $userid, bool $allcourses = true):
  * @return string
  */
 function cr_serialize($data): string {
-    return serialize(urlencode_recursive($data));
+    return serialize(block_configurable_reports_urlencode_recursive($data));
 }
 
 /**
@@ -235,7 +235,7 @@ function cr_unserialize(string $data): array {
     // TODO remove unserialize.
     $data = unserialize($data, ['allowed_classes' => ['stdClass']]);
 
-    return (array) urldecode_recursive($data);
+    return (array) block_configurable_reports_urldecode_recursive($data);
 }
 
 /**
@@ -431,7 +431,10 @@ function cr_get_export_plugins(): array {
     $pluginoptions = [];
     if ($plugins) {
         foreach ($plugins as $p) {
-            $pluginoptions[$p] = get_string('export_' . $p, 'block_configurable_reports');
+            // Each format has its exporter class, and its icon in the export folder.
+            if (\block_configurable_reports\export\base::get($p)) {
+                $pluginoptions[$p] = get_string('export_' . $p, 'block_configurable_reports');
+            }
         }
     }
 
@@ -636,51 +639,6 @@ function cr_print_table(object $table, bool $return = false) {
     echo $output;
 
     return true;
-}
-
-/**
- * table_to_excel
- *
- * @param string $filename
- * @param object $table
- * @return void
- */
-function table_to_excel(string $filename, $table) {
-    global $CFG;
-
-    require_once($CFG->dirroot . '/lib/excellib.class.php');
-
-    if (!empty($table->head)) {
-        foreach ($table->head as $key => $heading) {
-            $matrix[0][$key] = str_replace("\n", ' ', htmlspecialchars_decode(strip_tags(nl2br($heading))));
-        }
-    }
-
-    if (!empty($table->data)) {
-        foreach ($table->data as $rkey => $row) {
-            foreach ($row as $key => $item) {
-                $matrix[$rkey + 1][$key] = str_replace("\n", ' ', htmlspecialchars_decode(strip_tags(nl2br($item))));
-            }
-        }
-    }
-
-    $downloadfilename = clean_filename($filename);
-    // Creating a workbook.
-    $workbook = new MoodleExcelWorkbook("-");
-    // Sending HTTP headers.
-    $workbook->send($downloadfilename);
-
-    // Adding the worksheet.
-    $myxls = $workbook->add_worksheet($filename);
-
-    foreach ($matrix as $ri => $col) {
-        foreach ($col as $ci => $cv) {
-            $myxls->write_string($ri, $ci, $cv);
-        }
-    }
-
-    $workbook->close();
-    exit;
 }
 
 /**
