@@ -44,6 +44,8 @@ $PAGE->set_url('/blocks/configurable_reports/send_emails.php', ['courseid' => $c
 if (!has_any_capability(['block/configurable_reports:managereports', 'block/configurable_reports:manageownreports'], $context)) {
     throw new moodle_exception('badpermissions', 'block_configurable_reports');
 }
+// Emailing a list of users is bulk messaging, which core restricts with its own capability.
+require_capability('moodle/course:bulkmessaging', $context);
 
 /**
  * Class sendemail_form
@@ -104,9 +106,9 @@ if ($form->is_cancelled()) {
     $html = format_text($data->content['text'], $data->content['format'], ['context' => $context]);
     foreach (array_filter(explode(',', $data->usersids)) as $userid) {
         $recipient = core_user::get_user((int) $userid);
-        // Only email active users, enrolled in the course when the report is not a site report.
+        // Only email active users, with an active enrolment in the course when the report is not a site report.
         if (!$recipient || $recipient->deleted || $recipient->suspended ||
-                ($course->id != SITEID && !is_enrolled($context, $recipient))) {
+                ($course->id != SITEID && !is_enrolled($context, $recipient, '', true))) {
             continue;
         }
         email_to_user($recipient, $USER, $data->subject, html_to_text($html), $html);

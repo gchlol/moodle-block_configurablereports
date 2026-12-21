@@ -42,11 +42,11 @@ if (!$pname) {
 }
 
 if (!$report = $DB->get_record('block_configurable_reports', ['id' => $id])) {
-    throw new moodle_exception('reportdoesnotexists');
+    throw new moodle_exception('reportdoesnotexists', 'block_configurable_reports');
 }
 
 if (!$course = $DB->get_record("course", ['id' => $report->courseid])) {
-    throw new moodle_exception("No such course id");
+    throw new moodle_exception('nosuchcourseid', 'block_configurable_reports');
 }
 
 // Force user login in course (SITE or Course).
@@ -78,7 +78,7 @@ $reportclassname = 'report_' . $report->type;
 $reportclass = new $reportclassname($report->id);
 
 if (!in_array($comp, $reportclass->components)) {
-    throw new moodle_exception('badcomponent');
+    throw new moodle_exception('badcomponent', 'block_configurable_reports');
 }
 
 $PAGE->set_context($context);
@@ -88,7 +88,8 @@ $PAGE->set_url('/blocks/configurable_reports/editplugin.php', ['id' => $id, 'com
 $cdata = null;
 $plugin = '';
 if (!$cid) {
-    if (filetype($CFG->dirroot . '/blocks/configurable_reports/components/' . $comp . '/' . $pname) === 'dir') {
+    // Only the plugins that the component menu offers for the report type can be added.
+    if (in_array($report->type, cr_get_component_plugin_reporttypes($comp, $pname, $report), true)) {
         $plugin = $pname;
     }
 } else {
@@ -135,7 +136,7 @@ if (!$cid) {
 }
 
 if (!$plugin || $plugin !== $pname) {
-    throw new moodle_exception('nosuchplugin');
+    throw new moodle_exception('nosuchplugin', 'block_configurable_reports');
 }
 defined('MOODLE_INTERNAL') || die;
 require_once($CFG->dirroot . '/blocks/configurable_reports/plugin.class.php');
@@ -190,7 +191,7 @@ if (isset($pluginclass->form) && $pluginclass->form) {
 
             $report->components = cr_serialize($allelements);
             if (!$DB->update_record('block_configurable_reports', $report)) {
-                throw new moodle_exception('errorsaving');
+                throw new moodle_exception('errorsaving', 'block_configurable_reports');
             }
             \block_configurable_reports\event\report_updated::create_from_report($report, null, ['component' => $comp])->trigger();
 
@@ -217,7 +218,7 @@ if (isset($pluginclass->form) && $pluginclass->form) {
         $allelements[$comp]['elements'][] = $cdata;
         $report->components = cr_serialize($allelements, false);
         if (!$DB->update_record('block_configurable_reports', $report)) {
-            throw new moodle_exception('errorsaving');
+            throw new moodle_exception('errorsaving', 'block_configurable_reports');
         }
         \block_configurable_reports\event\report_updated::create_from_report($report, null, ['component' => $comp])->trigger();
 
@@ -245,7 +246,7 @@ if (isset($pluginclass->form) && $pluginclass->form) {
     $allelements[$comp]['elements'][] = $cdata;
     $report->components = cr_serialize($allelements);
     if (!$DB->update_record('block_configurable_reports', $report)) {
-        throw new moodle_exception('errorsaving');
+        throw new moodle_exception('errorsaving', 'block_configurable_reports');
     }
     \block_configurable_reports\event\report_updated::create_from_report($report, null, ['component' => $comp])->trigger();
 

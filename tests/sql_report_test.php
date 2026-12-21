@@ -54,6 +54,9 @@ final class sql_report_test extends advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
+        // SQL report queries refuse to run in an open transaction, and on PostgreSQL the test would run in one,
+        // to undo its changes by rolling it back.
+        $this->preventResetByRollback();
         $this->setAdminUser();
 
         $this->getDataGenerator()->create_user(['username' => 'crtest1', 'city' => 'Oberhausen']);
@@ -159,6 +162,58 @@ final class sql_report_test extends advanced_testcase {
 
         $this->assertTrue($report->create_report());
         $this->assertSame(['crtest1', ''], $report->finalreport->table->data[0]);
+    }
+
+    /**
+     * Issue #134: Moodle adds its own LIMIT, so a query that ends in LIMIT used to fail.
+     */
+    public function test_a_query_ending_in_limit_runs(): void {
+        $query = "SELECT u.username FROM {user} u WHERE u.username LIKE 'crtest%' ORDER BY u.username LIMIT 2";
+        $report = new \report_sql($this->create_report($query, []));
+
+        $this->assertTrue($report->create_report());
+        $this->assertSame(['crtest1', 'crtest2'], array_column($report->finalreport->table->data, 0));
+    }
+
+    /**
+     * An OFFSET after the LIMIT is kept.
+     */
+    public function test_a_query_ending_in_limit_and_offset_runs(): void {
+        $query = "SELECT u.username FROM {user} u WHERE u.username LIKE 'crtest%' ORDER BY u.username LIMIT 1 OFFSET 2";
+        $report = new \report_sql($this->create_report($query, []));
+
+        $this->assertTrue($report->create_report());
+        $this->assertSame(['crtest3'], array_column($report->finalreport->table->data, 0));
+    }
+
+    /**
+     * The column names come from one row of the query, which leaves the report execution time alone.
+     */
+    public function test_column_names_read_one_row(): void {
+        global $DB;
+
+        $record = $this->create_report();
+        $DB->set_field('block_configurable_reports', 'lastexecutiontime', 123, ['id' => $record->id]);
+        $report = new \report_sql($DB->get_record('block_configurable_reports', ['id' => $record->id]));
+
+        $this->assertSame(['username', 'userid'], $report->get_column_names());
+        $this->assertEquals(123, $DB->get_field('block_configurable_reports', 'lastexecutiontime', ['id' => $record->id]));
+
+        $query = "SELECT u.username, u.city FROM {user} u ORDER BY u.username LIMIT 2 OFFSET 1";
+        $report = new \report_sql($this->create_report($query, []));
+        $this->assertSame(['username', 'city'], $report->get_column_names());
+    }
+
+    /**
+     * The query cannot ask for more rows than the site's report limit.
+     */
+    public function test_a_query_limit_above_the_report_limit_is_capped(): void {
+        set_config('reportlimit', 2, 'block_configurable_reports');
+        $query = "SELECT u.username FROM {user} u WHERE u.username LIKE 'crtest%' ORDER BY u.username LIMIT 10";
+        $report = new \report_sql($this->create_report($query, []));
+
+        $this->assertTrue($report->create_report());
+        $this->assertSame(['crtest1', 'crtest2'], array_column($report->finalreport->table->data, 0));
     }
 
     /**
@@ -301,6 +356,21 @@ final class sql_report_test extends advanced_testcase {
         $html = $form->render();
         $this->assertStringContainsString('username', $html);
         $this->assertStringContainsString('userid', $html);
+    }
+
+    /**
+     * The bar chart form only accepts image sizes that the chart draws.
+     */
+    public function test_bar_form_validates_size(): void {
+        global $CFG, $PAGE;
+        require_once($CFG->dirroot . '/blocks/configurable_reports/components/plot/bar/form.php');
+
+        $PAGE->set_url('/blocks/configurable_reports/editcomp.php');
+        $form = new \bar_form(null, ['report' => $this->create_report(), 'compclass' => null]);
+
+        $this->assertSame([], $form->validation(['width' => 900, 'height' => 500], []));
+        $errors = $form->validation(['width' => 100000, 'height' => 99], []);
+        $this->assertSame(['width', 'height'], array_keys($errors));
     }
 
     /**

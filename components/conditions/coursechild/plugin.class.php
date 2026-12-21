@@ -70,14 +70,11 @@ class plugin_coursechild extends plugin_base {
     public function execute($data) {
         global $DB;
         // Data -> Plugin configuration data.
-        $finalcourses = [];
-        if ($courses = $DB->get_records('course_meta', ['child_course' => $data->courseid])) {
-            foreach ($courses as $c) {
-                $finalcourses[] = $c->parent_course;
-            }
-        }
+        // The parents of a course are the courses with a meta link enrolment instance linking to it.
+        $parents = $DB->get_fieldset_select('enrol', 'DISTINCT courseid', 'enrol = :enrol AND customint1 = :courseid',
+            ['enrol' => 'meta', 'courseid' => (int) ($data->courseid ?? 0)]);
 
-        return $finalcourses;
+        return array_map('intval', $parents);
     }
 
 }

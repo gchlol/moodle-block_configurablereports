@@ -47,7 +47,10 @@ class coursechild_form extends moodleform {
         $options = [];
         $options[0] = get_string('choose');
 
-        $sql = 'SELECT DISTINCT c.id, c.fullname FROM {course} c JOIN {course_meta} cm ON cm.child_course = c.id';
+        // Child courses are the courses linked from a meta link enrolment instance.
+        $sql = "SELECT DISTINCT c.id, c.fullname
+                  FROM {course} c
+                  JOIN {enrol} e ON e.customint1 = c.id AND e.enrol = 'meta'";
         if ($courses = $DB->get_records_sql($sql)) {
             foreach ($courses as $c) {
                 $options[$c->id] = format_string($c->fullname);

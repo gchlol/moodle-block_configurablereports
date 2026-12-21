@@ -196,4 +196,41 @@ final class searchtext_filter_test extends advanced_testcase {
         $this->expectException(\moodle_exception::class);
         $this->run_filter('%%FILTER_SEARCHTEXT_city:u.city:!!%%', 'Madrid');
     }
+
+    /**
+     * Issue #313: a long field expression still gives param names Moodle accepts (63 characters at most).
+     */
+    public function test_long_field_expression(): void {
+        $this->users['ada'] = (int) $this->getDataGenerator()->create_user(
+            ['firstname' => 'Ada', 'lastname' => 'Lovelace', 'city' => 'London'])->id;
+        $field = "concat(u.firstname ,' ',u.lastname )";
+
+        [$sql, $params, $ids] = $this->run_filter("%%FILTER_SEARCHTEXT_city:{$field}:~%%", 'ada love');
+        $this->assertSame([$this->users['ada']], $ids);
+        $this->assertSame(['%ada love%'], array_values($params));
+        $this->assertStringNotContainsString('%%', $sql);
+
+        [, $inparams, $ids] = $this->run_filter("%%FILTER_SEARCHTEXT_city:{$field}:in%%", 'Ada Lovelace, nobody');
+        $this->assertSame([$this->users['ada']], $ids);
+        $this->assertCount(2, $inparams);
+
+        foreach (array_merge(array_keys($params), array_keys($inparams)) as $name) {
+            $this->assertMatchesRegularExpression('/^[a-z][a-z0-9_]*$/', $name);
+            $this->assertLessThanOrEqual(63, strlen($name));
+        }
+    }
+
+    /**
+     * Two long field expressions that only differ after the cut still get their own params.
+     */
+    public function test_long_field_expressions_do_not_share_params(): void {
+        $method = new \ReflectionMethod($this->filter, 'sql_param_name');
+        $prefix = "FILTER_SEARCHTEXT_city_concat(u.firstname, ' ', u.lastname, ' ', ";
+        $first = $method->invoke($this->filter, 'searchtext_', $prefix . 'u.city)');
+        $second = $method->invoke($this->filter, 'searchtext_', $prefix . 'u.country)');
+
+        $this->assertNotSame($first, $second);
+        $this->assertLessThanOrEqual(40, strlen($first));
+        $this->assertLessThanOrEqual(40, strlen($second));
+    }
 }

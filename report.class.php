@@ -103,6 +103,11 @@ abstract class report_base {
     public $filterform = null;
 
     /**
+     * @var array|null The filter values of the request, see get_filter_params().
+     */
+    protected ?array $filterparams = null;
+
+    /**
      * @var int
      */
     public int $currentcourseid = 0;
@@ -111,6 +116,11 @@ abstract class report_base {
      * @var false|mixed|stdClass
      */
     public ?object $config;
+
+    /**
+     * @var moodle_database|null The connection to the remote database, shared by the reports of the request.
+     */
+    private static ?moodle_database $remotedbconnection = null;
 
     /**
      * reports_base
@@ -127,26 +137,54 @@ abstract class report_base {
             $this->config = $report;
         }
 
+        // Reports imported before the import checked the report type may have plugins that do not support it.
+        if (!empty($this->config->components) && !empty($this->config->type)) {
+            $components = cr_unserialize($this->config->components);
+            $supported = cr_remove_unsupported_component_plugins($components, $this->config);
+            if ($supported != $components) {
+                $this->config->components = cr_serialize($supported);
+            }
+        }
+
         $this->currentuser = $USER;
         $this->currentcourseid = $this->config->courseid;
         $this->init();
 
-        // Use a custom $DB (and not current system's $DB)
-        // TODO: major security issue.
-        $remotedbhost = get_config('block_configurable_reports', 'dbhost');
-        $remotedbname = get_config('block_configurable_reports', 'dbname');
-        $remotedbuser = get_config('block_configurable_reports', 'dbuser');
-        $remotedbpass = get_config('block_configurable_reports', 'dbpass');
+        // Reports that ask for it read from the remote database set in the plugin settings. SQL reports always do when
+        // it is set, whatever the report says: their author must not be able to move them back to the Moodle database.
+        $remotedb = $DB;
+        if (!empty($this->config->remote) || ($this->config->type ?? '') === 'sql') {
+            $remotedb = self::get_remote_connection() ?? $DB;
+        }
+    }
 
-        if (!empty($remotedbhost) && !empty($remotedbname) && !empty($remotedbuser) && !empty($remotedbpass) &&
-            $this->config->remote) {
-            $dbclass = get_class($DB);
-            $remotedb = new $dbclass();
-            $remotedb->connect($remotedbhost, $remotedbuser, $remotedbpass, $remotedbname, $CFG->prefix);
-        } else {
-            $remotedb = $DB;
+    /**
+     * The connection to the remote database set in the plugin settings, if they are filled in.
+     *
+     * @return moodle_database|null
+     */
+    protected static function get_remote_connection(): ?moodle_database {
+        global $DB, $CFG;
+
+        if (!\block_configurable_reports\local\sql_security::is_remote_db_configured()) {
+            return null;
         }
 
+        // Connect once per request, not every time a report object is built.
+        if (self::$remotedbconnection === null) {
+            $dbclass = get_class($DB);
+            $connection = new $dbclass();
+            $connection->connect(
+                get_config('block_configurable_reports', 'dbhost'),
+                get_config('block_configurable_reports', 'dbuser'),
+                get_config('block_configurable_reports', 'dbpass'),
+                get_config('block_configurable_reports', 'dbname'),
+                $CFG->prefix
+            );
+            self::$remotedbconnection = $connection;
+        }
+
+        return self::$remotedbconnection;
     }
 
     /**
@@ -168,12 +206,17 @@ abstract class report_base {
     public function check_permissions(int $userid, context $context) {
         global $CFG;
 
-        if (has_capability('block/configurable_reports:manageownreports', $context, $userid) && $this->config->ownerid == $userid) {
-            return true;
-        }
+        // Managing a report is only checked in its own course, a global report runs in the caller's course too.
+        $homecontext = $this->get_home_context();
+        if ($homecontext) {
+            if (has_capability('block/configurable_reports:manageownreports', $homecontext, $userid) &&
+                    $this->config->ownerid == $userid) {
+                return true;
+            }
 
-        if (has_capability('block/configurable_reports:managereports', $context, $userid)) {
-            return true;
+            if (has_capability('block/configurable_reports:managereports', $homecontext, $userid)) {
+                return true;
+            }
         }
 
         if (empty($this->config->visible)) {
@@ -226,6 +269,34 @@ abstract class report_base {
     }
 
     /**
+     * The context of the course the report belongs to.
+     *
+     * A global report run in another course gets that course as courseid, so callers keep its own course in homecourseid.
+     *
+     * @return context|null Null when the course does not exist anymore.
+     */
+    public function get_home_context(): ?context {
+        $courseid = (int) ($this->config->homecourseid ?? $this->config->courseid);
+
+        if ($courseid === (int) SITEID) {
+            return context_system::instance();
+        }
+
+        return context_course::instance($courseid, IGNORE_MISSING) ?: null;
+    }
+
+    /**
+     * The report summary, formatted in its own format and in the course of the report.
+     *
+     * @param moodle_page $moodlepage
+     * @return string
+     */
+    public function format_summary(moodle_page $moodlepage): string {
+        return format_text($this->config->summary ?? '', $this->config->summaryformat ?? FORMAT_MOODLE,
+            ['context' => $this->get_home_context() ?? $moodlepage->context]);
+    }
+
+    /**
      * add_filter_elements
      *
      * @param MoodleQuickForm $mform
@@ -259,32 +330,17 @@ abstract class report_base {
      * @return void
      */
     public function check_filters_request(): void {
+        global $CFG;
 
         $components = cr_unserialize($this->config->components);
         $filters = $components['filters']['elements'] ?? [];
 
         if (!empty($filters)) {
+            require_once($CFG->dirroot . '/blocks/configurable_reports/filter_form.php');
+            $filterform = new block_configurable_reports_filter_form(null, $this);
 
-            $formdata = new stdclass;
-            $request = array_merge($_POST, $_GET);
-            if ($request) {
-                foreach ($request as $key => $val) {
-                    if (strpos($key, 'filter_') !== false) {
-                        $key = clean_param($key, PARAM_CLEANHTML);
-                        if (is_array($val)) {
-                            $val = clean_param_array($val, PARAM_CLEANHTML);
-                        } else {
-                            $val = clean_param($val, PARAM_CLEANHTML);
-                        }
-                        $formdata->{$key} = $val;
-                    }
-                }
-            }
-
-            require_once('filter_form.php');
-            $filterform = new report_edit_form(null, $this);
-
-            $filterform->set_data($formdata);
+            $this->filterparams = $this->read_filter_params($filterform->get_filter_names());
+            $filterform->set_data((object) $this->filterparams);
 
             if ($filterform->is_cancelled()) {
                 $params = ['id' => $this->config->id, 'courseid' => $this->config->courseid];
@@ -293,6 +349,71 @@ abstract class report_base {
             }
             $this->filterform = $filterform;
         }
+    }
+
+    /**
+     * The filter values of the request, keyed by parameter name.
+     *
+     * Filters read their own values with optional_param(), and the links to the other pages and the exports of the
+     * report carry them on. Before check_filters_request() builds the filter form, only filter_var is known.
+     *
+     * @return array
+     */
+    public function get_filter_params(): array {
+        if ($this->filterparams === null) {
+            return $this->read_filter_params([]);
+        }
+
+        return $this->filterparams;
+    }
+
+    /**
+     * Read the filter values of the request.
+     *
+     * @param bool[] $names The names of the filter form elements, and whether each one submits an array.
+     * @return array
+     */
+    protected function read_filter_params(array $names): array {
+        // SQL reports take filter_var from the URL, there is no element for it in the filter form.
+        $names += ['filter_var' => false];
+
+        $params = [];
+        foreach ($names as $name => $isarray) {
+            if ($isarray) {
+                $value = optional_param_array($name, [], PARAM_CLEANHTML);
+            } else {
+                $value = optional_param($name, '', PARAM_CLEANHTML);
+            }
+            if ($value !== '' && $value !== []) {
+                $params[$name] = $value;
+            }
+        }
+
+        return $params;
+    }
+
+    /**
+     * The filter values of the request as a URL query string, to carry them on in links.
+     *
+     * Keys and values are URL-encoded, otherwise a "+" in a filter value (base64 user fields) turns into a space.
+     * moodle_url only takes array parameters from Moodle 4.3, so the query string is built here.
+     *
+     * @return string The query string, starting with "&" unless it is empty.
+     */
+    protected function get_filter_query(): string {
+        $query = '';
+        foreach ($this->get_filter_params() as $key => $val) {
+            $key = rawurlencode($key);
+            if (is_array($val)) {
+                foreach ($val as $k => $v) {
+                    $query .= '&' . $key . '[' . rawurlencode($k) . ']=' . rawurlencode($v);
+                }
+            } else {
+                $query .= '&' . $key . '=' . rawurlencode($val);
+            }
+        }
+
+        return $query;
     }
 
     /**
@@ -319,8 +440,7 @@ abstract class report_base {
      *
      * Databases cap how many parameters one query may bind, and a report with no conditions ends up
      * holding every id in the table, so binding one parameter each fails outright on a large site.
-     * Past that size, read the table once in the order asked for and keep the rows wanted:
-     * array_intersect_key goes by the first argument, so the ordering survives.
+     * Past that size, read the table once in the order asked for and keep the rows wanted.
      *
      * @param string $table
      * @param array $elements Ids of the rows to return.
@@ -340,10 +460,18 @@ abstract class report_base {
             return $DB->get_records_select($table, "id $usql", $params, $sqlorder);
         }
 
-        return array_intersect_key(
-            $DB->get_records_select($table, '', [], $sqlorder),
-            array_flip($elements)
-        );
+        // Go through the table one row at a time, so only the rows wanted are kept in memory.
+        $wanted = array_flip($elements);
+        $rows = [];
+        $rs = $DB->get_recordset_select($table, '', [], $sqlorder);
+        foreach ($rs as $row) {
+            if (isset($wanted[$row->id])) {
+                $rows[$row->id] = $row;
+            }
+        }
+        $rs->close();
+
+        return $rows;
     }
 
     /**
@@ -370,7 +498,7 @@ abstract class report_base {
         if ($graphs) {
             foreach ($graphs as $g) {
                 $output .= '<div class="centerpara">';
-                $output .= ' <img src="' . $g . '" alt="' . s($this->config->name) . '"><br />';
+                $output .= ' <img src="' . s($g) . '" alt="' . s($this->config->name) . '"><br />';
                 $output .= '</div>';
             }
         }
@@ -392,32 +520,8 @@ abstract class report_base {
     public function print_export_options(bool $return = false) {
         global $CFG;
 
-        $wwwpath = $CFG->wwwroot;
-
-        // TODO move to more Moodle approach.
-        $request = array_merge($_POST, $_GET);
-
-        if ($request) {
-            $id = clean_param($request['id'], PARAM_INT);
-            $wwwpath = 'viewreport.php?id=' . $id;
-            unset($request['id']);
-
-            foreach ($request as $key => $val) {
-
-                $key = s(clean_param($key, PARAM_CLEANHTML));
-
-                if (is_array($val)) {
-                    foreach ($val as $k => $v) {
-                        $k = s(clean_param($k, PARAM_CLEANHTML));
-                        $v = s(clean_param($v, PARAM_CLEANHTML));
-                        $wwwpath .= "&{$key}[$k]=" . $v;
-                    }
-                } else {
-                    $val = clean_param($val, PARAM_CLEANHTML);
-                    $wwwpath .= "&$key=" . s($val);
-                }
-            }
-        }
+        $wwwpath = $CFG->wwwroot . '/blocks/configurable_reports/viewreport.php?id=' . ((int) $this->config->id) .
+            '&courseid=' . ((int) $this->config->courseid) . $this->get_filter_query();
 
         $output = '';
         $export = explode(',', $this->config->export);
@@ -432,8 +536,7 @@ abstract class report_base {
                     continue;
                 }
 
-                // TODO Use moodle_url.
-                $output .= '<a href="' . s($wwwpath) . '&download=1&format=' . s($e) . '">
+                $output .= '<a href="' . s($wwwpath . '&download=1&format=' . rawurlencode($e)) . '">
                                     <img src="' . $CFG->wwwroot . '/blocks/configurable_reports/export/' . s($e) . '/pix.gif"
                                      alt="' . s($e) . '">
                                     &nbsp;' . (s(strtoupper($e))) .
@@ -848,36 +951,18 @@ abstract class report_base {
             $calculations = html_writer::table($this->finalreport->calcs);
         }
 
+        $this->totalrecords = count($this->finalreport->table->data);
+
         $pagination = '';
         if ($this->config->pagination) {
             $page = optional_param('page', 0, PARAM_INT);
-            $postfiltervars = '';
-            $request = array_merge($_POST, $_GET);
-            if ($request) {
-                foreach ($request as $key => $val) {
-                    if (strpos($key, 'filter_') !== false) {
-                        $key = s(clean_param($key, PARAM_CLEANHTML));
-                        if (is_array($val)) {
-                            foreach ($val as $k => $v) {
-                                $k = s(clean_param($k, PARAM_CLEANHTML));
-                                $v = s(clean_param($v, PARAM_CLEANHTML));
-                                $postfiltervars .= "&amp;{$key}[$k]=" . $v;
-                            }
-                        } else {
-                            $val = s(clean_param($val, PARAM_CLEANHTML));
-                            $postfiltervars .= "&amp;$key=" . $val;
-                        }
-                    }
-                }
-            }
 
-            $this->totalrecords = count($this->finalreport->table->data);
             $pagingbar = new paging_bar(
                 $this->totalrecords,
                 $page,
                 $this->config->pagination,
-                "viewreport.php?id=" . s($this->config->id) . "&courseid=" . ((int) $this->config->courseid) .
-                "$postfiltervars&amp;"
+                "viewreport.php?id=" . ((int) $this->config->id) . "&courseid=" . ((int) $this->config->courseid) .
+                $this->get_filter_query()
             );
             $pagingbar->pagevar = 'page';
             $pagination = $OUTPUT->render($pagingbar);
@@ -890,15 +975,26 @@ abstract class report_base {
             '##exportoptions##',
             '##calculationstable##',
             '##pagination##',
+            '##totalrecords##',
         ];
         $replace = [
             format_string($this->config->name),
-            format_text($this->config->summary),
+            $this->format_summary($moodlepage),
             $this->print_graphs(true),
             $this->print_export_options(true),
             $calculations,
             $pagination,
+            $this->totalrecords,
         ];
+
+        // The template places the count itself when it uses the mark, so it is not printed again below.
+        $templatehascount = false;
+        foreach ($pagecontents as $p) {
+            $text = is_array($p) ? ($p['text'] ?? '') : $p;
+            if (stripos($text, '##totalrecords##') !== false) {
+                $templatehascount = true;
+            }
+        }
 
         foreach ($pagecontents as $key => $p) {
             if ($p) {
@@ -919,18 +1015,9 @@ abstract class report_base {
             echo format_text($pagecontents['header'], FORMAT_HTML);
         }
 
-        if ($this->config->displaytotalrecords) {
-            $a = new \stdClass();
-            $a->totalrecords = $this->totalrecords;
-            echo \html_writer::tag('div', get_string('totalrecords', 'block_configurable_reports', $a), array('id' => 'totalrecords'));
-        }
-
-        $this->print_truncation_warning();
-
         if ($recordtpl) {
             if ($this->config->pagination) {
                 $page = optional_param('page', 0, PARAM_INT);
-                $this->totalrecords = count($this->finalreport->table->data);
                 $this->finalreport->table->data =
                     array_slice($this->finalreport->table->data, $page * $this->config->pagination, $this->config->pagination);
             }
@@ -956,11 +1043,22 @@ abstract class report_base {
             echo format_text($pagecontents['footer'], FORMAT_HTML);
         }
 
+        // Anything the plugin adds goes after the footer, or it would end up inside the markup that the header
+        // opens and the footer closes, such as a table.
+        $this->print_truncation_warning();
+
+        if ($this->config->displaytotalrecords && !$templatehascount) {
+            $a = new stdClass();
+            $a->totalrecords = $this->totalrecords;
+            echo html_writer::tag('div', get_string('totalrecords', 'block_configurable_reports', $a), ['id' => 'totalrecords']);
+        }
+
         echo "</div>\n";
         if ($this->config->displayprintbutton) {
             echo '<div class="centerpara"><br />';
             echo $OUTPUT->pix_icon('print', get_string('printreport', 'block_configurable_reports'), 'block_configurable_reports');
-            echo "&nbsp;<a href=\"javascript: printDiv('printablediv')\">".get_string('printreport', 'block_configurable_reports')."</a>";
+            echo '&nbsp;' . html_writer::link('#', get_string('printreport', 'block_configurable_reports'),
+                ['data-action' => 'block_configurable_reports-print', 'data-target' => 'printablediv']);
             echo "</div>\n";
         }
     }
@@ -975,7 +1073,7 @@ abstract class report_base {
         global $OUTPUT;
 
         if ($this->config->displayprintbutton) {
-            cr_print_js_function();
+            $moodlepage->requires->js_call_amd('block_configurable_reports/main', 'print_report');
         }
         $components = cr_unserialize($this->config->components);
 
@@ -997,7 +1095,7 @@ abstract class report_base {
         }
 
         echo '<div class="centerpara">';
-        echo format_text($this->config->summary);
+        echo $this->format_summary($moodlepage);
         echo '</div>';
 
         $this->print_filters();
@@ -1023,40 +1121,24 @@ abstract class report_base {
             cr_print_table($this->finalreport->table);
 
             if ($this->config->pagination) {
-                $postfiltervars = '';
-                $request = array_merge($_POST, $_GET);
-                if ($request) {
-                    foreach ($request as $key => $val) {
-                        if (strpos($key, 'filter_') !== false) {
-                            $key = s(clean_param($key, PARAM_CLEANHTML));
-                            if (is_array($val)) {
-                                foreach ($val as $k => $v) {
-                                    $k = s(clean_param($k, PARAM_CLEANHTML));
-                                    $v = s(clean_param($v, PARAM_CLEANHTML));
-                                    $postfiltervars .= "&amp;{$key}[$k]=" . $v;
-                                }
-                            } else {
-                                $val = s(clean_param($val, PARAM_CLEANHTML));
-                                $postfiltervars .= "&amp;$key=" . $val;
-                            }
-                        }
-                    }
-                }
-
                 $pagingbar = new paging_bar(
                     $this->totalrecords,
                     $page,
                     $this->config->pagination,
-                    "viewreport.php?id=" . s($this->config->id) . "&courseid=" . s($this->config->courseid) . "$postfiltervars&amp;"
+                    "viewreport.php?id=" . ((int) $this->config->id) . "&courseid=" . ((int) $this->config->courseid) .
+                    $this->get_filter_query()
                 );
                 $pagingbar->pagevar = 'page';
                 echo $OUTPUT->render($pagingbar);
             }
 
             // Report statistics.
-            $a = new stdClass();
-            $a->totalrecords = $this->totalrecords;
-            echo html_writer::tag('div', get_string('totalrecords', 'block_configurable_reports', $a), ['id' => 'totalrecords']);
+            if ($this->config->displaytotalrecords) {
+                $a = new stdClass();
+                $a->totalrecords = $this->totalrecords;
+                echo html_writer::tag('div', get_string('totalrecords', 'block_configurable_reports', $a),
+                    ['id' => 'totalrecords']);
+            }
 
             echo html_writer::tag(
                 'div',
@@ -1079,7 +1161,8 @@ abstract class report_base {
         if ($this->config->displayprintbutton) {
             echo '<div class="centerpara"><br />';
             echo $OUTPUT->pix_icon('print', get_string('printreport', 'block_configurable_reports'), 'block_configurable_reports');
-            echo "&nbsp;<a href=\"javascript: printDiv('printablediv')\">".get_string('printreport', 'block_configurable_reports')."</a>";
+            echo '&nbsp;' . html_writer::link('#', get_string('printreport', 'block_configurable_reports'),
+                ['data-action' => 'block_configurable_reports-print', 'data-target' => 'printablediv']);
             echo "</div>\n";
         }
     }
@@ -1094,6 +1177,46 @@ abstract class report_base {
         preg_match_all('/./us', $str, $ar);
 
         return implode('', array_reverse($ar[0]));
+    }
+
+    /**
+     * A text ready to be drawn in a chart. GD draws text left to right, so Hebrew is reversed to read correctly.
+     *
+     * @param string $text
+     * @return string
+     */
+    public function chart_text(string $text): string {
+        return preg_match('/\p{Hebrew}/u', $text) ? $this->utf8_strrev($text) : $text;
+    }
+
+    /**
+     * The font to draw a chart with, chosen so that it has glyphs for the texts in it.
+     *
+     * A default.ttf a site provides for the current language wins, found the same way core's graphlib does, so
+     * sites can add fonts for scripts that are not covered here. Otherwise the font core ships (FreeSans) covers
+     * Latin, Greek, Cyrillic and Hebrew, and Cairo is used for Arabic, which FreeSans lacks.
+     *
+     * @param array $texts The labels and names the chart will draw.
+     * @return string The path of the font file.
+     */
+    public static function chart_font(array $texts): string {
+        global $CFG;
+
+        $lang = current_language();
+        foreach (["$CFG->dataroot/lang/{$lang}_local/fonts", "$CFG->dataroot/lang/$lang/fonts",
+                "$CFG->dirroot/lang/$lang/fonts", "$CFG->dataroot/lang"] as $dir) {
+            if (file_exists("$dir/default.ttf")) {
+                return "$dir/default.ttf";
+            }
+        }
+
+        foreach ($texts as $text) {
+            if (preg_match('/\p{Arabic}/u', (string) $text)) {
+                return $CFG->dirroot . '/blocks/configurable_reports/lib/pChart2/fonts/Cairo-Regular.ttf';
+            }
+        }
+
+        return "$CFG->libdir/default.ttf";
     }
 
 }

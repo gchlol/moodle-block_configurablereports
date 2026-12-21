@@ -24,6 +24,7 @@
 
 namespace block_configurable_reports\check;
 
+use block_configurable_reports\local\sql_security;
 use core\check\result;
 
 /**
@@ -40,11 +41,14 @@ class sql_execution extends \core\check\check {
      * @return result
      */
     public function get_result(): result {
-        global $CFG;
+        global $DB;
 
-        if (!empty($CFG->block_configurable_reports_enable_sql_execution)) {
+        if (sql_security::is_execution_enabled()) {
             $status = result::WARNING;
             $summary = get_string('checksql_execution_warning', 'block_configurable_reports');
+        } else if (!sql_security::is_remote_db_configured() && !sql_security::is_read_only_supported($DB)) {
+            $status = result::WARNING;
+            $summary = get_string('checksql_readonly_unsupported', 'block_configurable_reports');
         } else {
             $status = result::OK;
             $summary = get_string('checksql_execution_ok', 'block_configurable_reports');

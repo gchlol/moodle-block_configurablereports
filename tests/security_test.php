@@ -39,6 +39,9 @@ require_once($CFG->dirroot . '/blocks/configurable_reports/reports/timeline/repo
 require_once($CFG->dirroot . '/blocks/configurable_reports/export/slk/export.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/components/filters/yearhebrew/plugin.class.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/components/columns/userfield/plugin.class.php');
+require_once($CFG->dirroot . '/blocks/configurable_reports/components/columns/coursefield/plugin.class.php');
+require_once($CFG->dirroot . '/blocks/configurable_reports/components/columns/categoryfield/plugin.class.php');
+require_once($CFG->dirroot . '/blocks/configurable_reports/reports/users/report.class.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/components/conditions/cuserfield/plugin.class.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/components/conditions/ccoursefield/plugin.class.php');
 
@@ -47,13 +50,18 @@ require_once($CFG->dirroot . '/blocks/configurable_reports/components/conditions
  *
  * @package    block_configurable_reports
  * @covers     ::cr_import_xml
+ * @covers     ::cr_export_xml
  */
 #[CoversFunction('cr_import_xml')]
+#[CoversFunction('cr_export_xml')]
 final class security_test extends advanced_testcase {
 
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
+        // SQL report queries refuse to run in an open transaction, and on PostgreSQL the test would run in one,
+        // to undo its changes by rolling it back.
+        $this->preventResetByRollback();
     }
 
     protected function tearDown(): void {
@@ -184,6 +192,58 @@ final class security_test extends advanced_testcase {
         $this->assertEquals($USER->id, $report->ownerid);
         $this->assertEquals($SITE->id, $report->courseid);
         $this->assertNotEquals(999, $report->id);
+    }
+
+    /**
+     * A summary that closes its CDATA section is exported as text and cannot add fields to the import.
+     */
+    public function test_export_escapes_cdata_end(): void {
+        global $DB, $SITE, $USER;
+
+        $this->setAdminUser();
+
+        $components = base64_encode(cr_serialize([
+            'customsql' => ['config' => (object) ['querysql' => 'SELECT id, password FROM {user}']],
+        ]));
+        $summary = "x]]></summary><type><![CDATA[sql]]></type><components><![CDATA[$components]]></components>" .
+            '<summary><![CDATA[y';
+        $report = (object) [
+            'id' => 5,
+            'courseid' => $SITE->id,
+            'ownerid' => $USER->id,
+            'visible' => 1,
+            'name' => 'Courses',
+            'summary' => $summary,
+            'type' => 'courses',
+            'components' => cr_serialize([]),
+            'remote' => 0,
+        ];
+
+        $this->assertTrue(cr_import_xml(cr_export_xml($report, '2024051300'), $SITE));
+
+        $imported = $DB->get_record('block_configurable_reports', []);
+        $this->assertSame('courses', $imported->type);
+        $this->assertSame($summary, $imported->summary);
+        $this->assertArrayNotHasKey('customsql', cr_unserialize($imported->components));
+    }
+
+    /**
+     * An import file repeating a field is refused, whichever value comes first.
+     */
+    public function test_import_refuses_repeated_fields(): void {
+        global $DB, $SITE;
+
+        $this->setAdminUser();
+
+        $xml = str_replace('<type>', '<type><![CDATA[courses]]></type><type>', $this->build_import_xml('sql'));
+
+        try {
+            cr_import_xml($xml, $SITE);
+            $this->fail('Exception expected');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('errorimporting', $e->errorcode);
+        }
+        $this->assertFalse($DB->record_exists('block_configurable_reports', []));
     }
 
     /**
@@ -382,6 +442,99 @@ final class security_test extends advanced_testcase {
             'align' => 'x;" onmouseover="alert(1)" data-x="',
             'size' => '10px;" onmouseover="alert(1)',
         ]));
+    }
+
+    /**
+     * The course and category field columns only show columns of their own table, whatever row they get.
+     */
+    public function test_course_and_category_field_columns_check_the_column(): void {
+        global $DB, $USER;
+
+        $this->setAdminUser();
+        $report = $this->create_sql_report('SELECT 1');
+        $user = $DB->get_record('user', ['id' => $USER->id]);
+        $course = $DB->get_record('course', ['id' => $this->getDataGenerator()->create_course(['fullname' => 'C1'])->id]);
+        $category = $DB->get_record('course_categories', ['id' => $course->category]);
+
+        $coursefield = new \plugin_coursefield($report);
+        $this->assertSame('', $coursefield->execute((object) ['column' => 'password'], clone $user));
+        $this->assertSame('', $coursefield->execute((object) ['column' => 'secret'], clone $user));
+        $this->assertSame('', $coursefield->execute(new \stdClass(), clone $course));
+        $this->assertSame('C1', $coursefield->execute((object) ['column' => 'fullname'], clone $course));
+
+        $categoryfield = new \plugin_categoryfield($report);
+        $this->assertSame('', $categoryfield->execute((object) ['column' => 'password'], clone $user));
+        $this->assertSame(s($category->name), $categoryfield->execute((object) ['column' => 'name'], clone $category));
+    }
+
+    /**
+     * Imports drop the plugins that do not support the report type, so a users report cannot use a course column.
+     */
+    public function test_import_drops_plugins_of_other_report_types(): void {
+        global $DB, $SITE;
+
+        $this->setAdminUser();
+        $components = ['columns' => ['elements' => [
+            ['id' => 'abc123', 'pluginname' => 'coursefield', 'pluginfullname' => 'x', 'summary' => 'hash',
+                'formdata' => (object) ['column' => 'password', 'columname' => 'hash']],
+            ['id' => 'def456', 'pluginname' => 'userfield', 'pluginfullname' => 'x', 'summary' => 'user',
+                'formdata' => (object) ['column' => 'username', 'columname' => 'user']],
+        ]]];
+
+        $this->assertTrue(cr_import_xml($this->build_import_xml('users', [], $components), $SITE));
+
+        $stored = cr_unserialize($DB->get_field('block_configurable_reports', 'components', []));
+        $this->assertSame(['userfield'], array_column($stored['columns']['elements'], 'pluginname'));
+    }
+
+    /**
+     * The report types of a plugin come from the plugin, and unknown plugins support none.
+     */
+    public function test_component_plugin_reporttypes(): void {
+        $report = (object) ['id' => 0, 'courseid' => SITEID, 'type' => 'users', 'components' => ''];
+
+        $this->assertSame(['courses'], cr_get_component_plugin_reporttypes('columns', 'coursefield', $report));
+        $this->assertSame(['users'], cr_get_component_plugin_reporttypes('columns', 'userfield', $report));
+        $this->assertSame([], cr_get_component_plugin_reporttypes('columns', 'cuserfield', $report));
+        $this->assertSame([], cr_get_component_plugin_reporttypes('columns', '../../evil', $report));
+        $this->assertSame([], cr_get_component_plugin_reporttypes('unknown', 'userfield', $report));
+    }
+
+    /**
+     * Reports stored with plugins of other report types, such as old imports, do not run them.
+     */
+    public function test_report_skips_plugins_of_other_report_types(): void {
+        global $DB, $SITE, $USER;
+
+        $this->setAdminUser();
+        $components = ['columns' => ['elements' => [
+            ['id' => 'abc123', 'pluginname' => 'coursefield', 'pluginfullname' => 'x', 'summary' => 'hash',
+                'formdata' => (object) ['column' => 'password', 'columname' => 'hash']],
+            ['id' => 'def456', 'pluginname' => 'userfield', 'pluginfullname' => 'x', 'summary' => 'user',
+                'formdata' => (object) ['column' => 'username', 'columname' => 'user']],
+        ]]];
+        $reportid = $DB->insert_record('block_configurable_reports', (object) [
+            'courseid' => $SITE->id,
+            'ownerid' => $USER->id,
+            'visible' => 1,
+            'name' => 'Users report',
+            'summary' => '',
+            'type' => 'users',
+            'components' => cr_serialize($components),
+            'remote' => 0,
+        ]);
+
+        $report = new \report_users($reportid);
+        $stored = cr_unserialize($report->config->components);
+        $this->assertSame(['userfield'], array_column($stored['columns']['elements'], 'pluginname'));
+
+        $report->create_report();
+        $hash = $DB->get_field('user', 'password', ['id' => $USER->id]);
+        foreach ($report->finalreport->table->data as $row) {
+            $this->assertCount(1, $row);
+            $this->assertNotContains($hash, $row);
+        }
+        $this->assertContains('admin', array_merge(...$report->finalreport->table->data));
     }
 
     /**

@@ -90,6 +90,9 @@ final class sql_filter_var_test extends advanced_testcase {
     public function test_value_is_bound(string $expression, string $filtervar, $expected): void {
         global $DB;
         $this->resetAfterTest();
+        // SQL report queries refuse to run in an open transaction, and on PostgreSQL the test would run in one,
+        // to undo its changes by rolling it back.
+        $this->preventResetByRollback();
 
         $query = "SELECT u.id FROM {user} u WHERE $expression = %%FILTER_VAR%% ORDER BY u.id";
         [$sql, $params] = $this->prepare($filtervar, $query);
@@ -126,6 +129,7 @@ final class sql_filter_var_test extends advanced_testcase {
     public function test_typical_uses(): void {
         global $DB, $USER;
         $this->resetAfterTest();
+        $this->preventResetByRollback();
         $this->setAdminUser();
 
         [$sql, $params] = $this->prepare((string) $USER->id);
@@ -144,6 +148,7 @@ final class sql_filter_var_test extends advanced_testcase {
     public function test_several_placeholders(): void {
         global $DB;
         $this->resetAfterTest();
+        $this->preventResetByRollback();
 
         $query = 'SELECT u.id FROM {user} u WHERE u.id = %%FILTER_VAR%% OR u.id = %%FILTER_VAR%%';
         [$sql, $params] = $this->prepare('2', $query);
@@ -159,6 +164,7 @@ final class sql_filter_var_test extends advanced_testcase {
     public function test_no_value_is_not_an_error(): void {
         global $DB;
         $this->resetAfterTest();
+        $this->preventResetByRollback();
 
         [$sql, $params] = $this->prepare('');
         $this->assertSame('SELECT u.id FROM {user} u WHERE u.id = NULL ORDER BY u.id', $sql);
@@ -177,6 +183,7 @@ final class sql_filter_var_test extends advanced_testcase {
     public function test_value_of_the_wrong_type(): void {
         global $DB, $SITE, $USER;
         $this->resetAfterTest();
+        $this->preventResetByRollback();
         $this->setAdminUser();
 
         if ($DB->get_dbfamily() !== 'postgres') {

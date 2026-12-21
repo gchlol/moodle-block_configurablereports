@@ -114,7 +114,7 @@ class block_configurable_reports extends block_list {
         $course = $DB->get_record('course', ['id' => $COURSE->id]);
 
         if (!$course) {
-            throw new moodle_exception('coursedoesnotexists');
+            throw new moodle_exception('nosuchcourseid', 'block_configurable_reports');
         }
 
         if ($course->id == SITEID) {

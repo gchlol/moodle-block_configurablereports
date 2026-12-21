@@ -103,7 +103,7 @@ class plugin_fcoursefield extends filter_base {
         }
 
         if (!isset($coursecolumns[$formdata->field])) {
-            throw new moodle_exception('nosuchcolumn');
+            throw new moodle_exception('nosuchcolumn', 'block_configurable_reports');
         }
 
         $reportclassname = 'report_' . $this->report->type;
@@ -117,18 +117,30 @@ class plugin_fcoursefield extends filter_base {
         $courselist = $reportclass->elements_by_conditions($conditions);
 
         if (!empty($courselist)) {
-            $sql = 'SELECT DISTINCT(' . $formdata->field . ') as ufield FROM {course} WHERE ' . $formdata->field .
-                " <> '' ORDER BY ufield ASC";
-            if ($rs = $remotedb->get_recordset_sql($sql, null)) {
-                foreach ($rs as $u) {
-                    $filteroptions[base64_encode($u->ufield)] = s($u->ufield);
-                }
-                $rs->close();
+            // Only list the values of the courses in the report. Databases cap the parameters a query binds,
+            // so a long list of courses is read in parts.
+            $chunks = array_chunk($courselist, report_base::MAX_BOUND_IDS);
+            $values = [];
+            foreach ($chunks as $chunk) {
+                [$insql, $params] = $remotedb->get_in_or_equal($chunk);
+                $sql = "SELECT DISTINCT({$formdata->field}) AS ufield
+                          FROM {course}
+                         WHERE {$formdata->field} <> '' AND id $insql
+                      ORDER BY ufield ASC";
+                $values = array_merge($values, $remotedb->get_fieldset_sql($sql, $params));
+            }
+            if (count($chunks) > 1) {
+                $values = array_unique($values);
+                core_collator::asort($values);
+            }
+            foreach ($values as $value) {
+                $filteroptions[base64_encode($value)] = s($value);
             }
         }
 
-        $mform->addElement('select', 'filter_fcoursefield_' . $formdata->field, cr_get_field_name($formdata->field), $filteroptions);
-        $mform->setType('filter_courses', PARAM_RAW);
+        $filtername = 'filter_fcoursefield_' . $formdata->field;
+        $mform->addElement('select', $filtername, cr_get_field_name($formdata->field), $filteroptions);
+        $mform->setType($filtername, PARAM_RAW);
     }
 
 }

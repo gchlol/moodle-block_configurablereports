@@ -84,7 +84,7 @@ class plugin_fuserfield extends filter_base {
     }
 
     #[\Override]
-    function execute_for_sql_report(string $sql, ?\stdClass $data = null): array {
+    public function execute_for_sql_report(string $sql, ?\stdClass $data = null): array {
         global $remotedb;
 
         $filter = $this->get_submitted_value($data->field);
@@ -93,50 +93,57 @@ class plugin_fuserfield extends filter_base {
             // Custom profile fields are stored as text in user_info_data.
             $shortname = substr($data->field, strlen('profile_'));
             if (!$remotedb->record_exists('user_info_field', ['shortname' => $shortname])) {
-                throw new moodle_exception('nosuchcolumn');
+                throw new moodle_exception('nosuchcolumn', 'block_configurable_reports');
             }
             $metatype = 'X';
         } else {
             $columns = $remotedb->get_columns('user');
             $column = $columns[$data->field] ?? null;
             if (!$column) {
-                throw new moodle_exception('nosuchcolumn');
+                throw new moodle_exception('nosuchcolumn', 'block_configurable_reports');
             }
             // Use Moodle's DB-independent meta type: the native type differs per database
             // (e.g. tinyint/longtext on MySQL are not "int"/"text").
             $metatype = $column->__get('meta_type');
         }
 
-        // The expression the match uses, so that an empty filter removes exactly what a filled one replaces.
-        $filtermatch = 'FILTER_USERS(_' . preg_quote($data->field, '/') . ')?';
+        // The placeholder of this filter is %%FILTER_USERS_<field>:column%% when the query has one. Otherwise it is
+        // the first plain %%FILTER_USERS:column%% left, so the plain ones go to the filters in the order of the
+        // Filters tab. An empty filter removes the placeholder a filled one would replace, and nothing else, so it
+        // does not take the placeholders of the filters after it.
+        $filtermatch = 'FILTER_USERS_' . preg_quote($data->field, '/');
+        if (!preg_match("/%%{$filtermatch}:[^%]+%%/i", $sql)) {
+            $filtermatch = 'FILTER_USERS';
+        }
 
         if ($filter !== '') {
             switch ($metatype) {
                 case 'I':
                 case 'R':
                     if (!is_numeric($filter)) {
-                        throw new moodle_exception('invalidfiltervalue');
+                        throw new moodle_exception('invalidfiltervalue', 'block_configurable_reports');
                     }
                     $filter = clean_param($filter, PARAM_INT);
                     break;
                 case 'N':
                 case 'F':
                     if (!is_numeric($filter)) {
-                        throw new moodle_exception('invalidfiltervalue');
+                        throw new moodle_exception('invalidfiltervalue', 'block_configurable_reports');
                     }
                     $filter = clean_param($filter, PARAM_FLOAT);
                     break;
                 case 'C':
                 case 'X':
                     if (!is_string($filter)) {
-                        throw new moodle_exception('invalidfiltervalue');
+                        throw new moodle_exception('invalidfiltervalue', 'block_configurable_reports');
                     }
                     break;
                 default:
-                    throw new moodle_exception('invalidfiltervalue');
+                    throw new moodle_exception('invalidfiltervalue', 'block_configurable_reports');
             }
         } else {
-            $sql = preg_replace("/%%{$filtermatch}:[^%]+%%/i", '', $sql);
+            $limit = $filtermatch === 'FILTER_USERS' ? 1 : -1;
+            $sql = preg_replace("/%%{$filtermatch}:[^%]+%%/i", '', $sql, $limit);
             return [$sql, []];
         }
 
@@ -222,7 +229,7 @@ class plugin_fuserfield extends filter_base {
         }
 
         if (!isset($usercolumns[$formdata->field])) {
-            throw new moodle_exception('nosuchcolumn');
+            throw new moodle_exception('nosuchcolumn', 'block_configurable_reports');
         }
 
         // A SQL report covers every user, so there is no list to narrow the values by. Asking for one
@@ -255,7 +262,8 @@ class plugin_fuserfield extends filter_base {
 
                     if ($infodata = $remotedb->get_records_sql($sql . $order, $params)) {
                         foreach ($infodata as $d) {
-                            $filteroptions[base64_encode(format_string($d->data))] = format_string($d->data);
+                            // Send the stored value back, as format_string() escapes "&" and may change the text.
+                            $filteroptions[base64_encode($d->data)] = format_string($d->data);
                         }
                     }
                 }
@@ -304,12 +312,12 @@ class plugin_fuserfield extends filter_base {
             [$field, $operator] = array_pad(preg_split('/:/', $idoperator), 2, '');
             // Field may be "alias.column", which is not a valid named param. Include the placeholder so
             // two filters using the same column (e.g. "uid.data" for profile fields) don't share a param.
-            $paramname = 'fuserfield_' . strtolower(preg_replace('/[^a-z0-9_]/i', '_', trim($output[0], '%')));
+            $paramname = $this->sql_param_name('fuserfield_', trim($output[0], '%'));
 
             if (empty($operator)) {
                 $operator = '~';
             } else if (!in_array($operator, ['=', '<', '>', '<=', '>=', '~', 'in'], true)) {
-                throw new moodle_exception('nosuchoperator');
+                throw new moodle_exception('nosuchoperator', 'block_configurable_reports');
             }
 
             if ($operator === '~') {
@@ -324,7 +332,12 @@ class plugin_fuserfield extends filter_base {
                 $replace = " AND {$field} {$operator} :{$paramname}";
                 $params[$paramname] = $filtersearchtext;
             }
-            $sql = str_replace($output[0], $replace, $finalelements);
+            if ($filterstrmatch === 'FILTER_USERS') {
+                // A plain placeholder belongs to one filter only, even when another one has the same text.
+                $sql = substr_replace($finalelements, $replace, strpos($finalelements, $output[0]), strlen($output[0]));
+            } else {
+                $sql = str_replace($output[0], $replace, $finalelements);
+            }
         }
 
         return [$sql, $params];

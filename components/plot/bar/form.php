@@ -49,7 +49,7 @@ class bar_form extends moodleform {
             $components = cr_unserialize($this->_customdata['report']->components);
 
             if (!is_array($components) || empty($components['columns']['elements'])) {
-                throw new moodle_exception('nocolumns');
+                throw new moodle_exception('nocolumns', 'block_configurable_reports');
             }
 
             $columns = $components['columns']['elements'];
@@ -68,24 +68,8 @@ class bar_form extends moodleform {
             $reportclassname = 'report_' . $report->type;
             $reportclass = new $reportclassname($report);
 
-            $components = cr_unserialize($report->components);
-            $config = $components['customsql']['config'] ?? new stdclass;
-
-            if (isset($config->querysql)) {
-                $sql = $config->querysql;
-                [$sql, $params] = $reportclass->prepare_sql($sql);
-                if ($rs = $reportclass->execute_query($sql, $params)) {
-                    foreach ($rs as $row) {
-                        $i = 0;
-                        foreach ($row as $colname => $value) {
-                            $key = "$i,$colname";
-                            $options[$key] = str_replace('_', ' ', $colname);
-                            $i++;
-                        }
-                        break;
-                    }
-                    $rs->close();
-                }
+            foreach ($reportclass->get_column_names() as $i => $colname) {
+                $options[$i] = str_replace('_', ' ', $colname);
             }
         }
 
@@ -119,6 +103,25 @@ class bar_form extends moodleform {
 
         // Buttons.
         $this->add_action_buttons(true, get_string('add'));
+    }
+
+    /**
+     * Validation
+     *
+     * @param array $data
+     * @param array $files
+     * @return array
+     */
+    public function validation($data, $files): array {
+        $errors = parent::validation($data, $files);
+
+        foreach (['width', 'height'] as $field) {
+            if (isset($data[$field]) && ($data[$field] < 100 || $data[$field] > 4000)) {
+                $errors[$field] = get_string('chartsizerange', 'block_configurable_reports', ['min' => 100, 'max' => 4000]);
+            }
+        }
+
+        return $errors;
     }
 
 }

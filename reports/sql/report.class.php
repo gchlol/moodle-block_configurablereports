@@ -26,6 +26,8 @@
 defined('MOODLE_INTERNAL') || die;
 defined('BLOCK_CONFIGURABLE_REPORTS_MAX_RECORDS') || define('BLOCK_CONFIGURABLE_REPORTS_MAX_RECORDS', 5000);
 
+use block_configurable_reports\local\sql_security;
+
 /**
  * Class report_sql
  *
@@ -61,8 +63,6 @@ class report_sql extends report_base {
      * @return string|null The error string identifier, or null if the query is allowed.
      */
     public static function get_query_security_error(string $sql): ?string {
-        global $CFG;
-
         $highsecurity = (bool) get_config('block_configurable_reports', 'sqlsecurity');
 
         // Escape sequences in strings can spell keywords and semicolons that only show once the database runs the
@@ -73,8 +73,7 @@ class report_sql extends report_base {
             }
         }
 
-        $sqlexecution =!$highsecurity && !empty($CFG->block_configurable_reports_enable_sql_execution);
-        if (!self::is_allowed_statement($sql, $sqlexecution)) {
+        if (!self::is_allowed_statement($sql, sql_security::is_execution_enabled())) {
             return 'notselectquery';
         }
 
@@ -89,7 +88,15 @@ class report_sql extends report_base {
      * @return string|null The error string identifier, or null if the query is allowed.
      */
     private static function get_keywords_error(string $sql, bool $highsecurity): ?string {
-        global $CFG;
+        // Functions that change data, the server or other connections, which no report needs whatever the setting.
+        // This list is not exhaustive: only users trusted as site administrators should write SQL reports.
+        if (preg_match('/\b(SETVAL|NEXTVAL|SET_CONFIG|PG_TERMINATE_BACKEND|PG_CANCEL_BACKEND|PG_RELOAD_CONF|' .
+                'PG_ROTATE_LOGFILE|PG_SWITCH_WAL|PG_CREATE_RESTORE_POINT|PG_PROMOTE|PG_\w*ADVISORY\w*|PG_STAT_RESET\w*|' .
+                'PG_READ_FILE|PG_READ_BINARY_FILE|PG_LS_DIR|PG_FILE_\w+|PG_NOTIFY|PG_LOGICAL_EMIT_MESSAGE|LO_IMPORT|' .
+                'LO_EXPORT|LO_UNLINK|LO_CREATE|LO_CREAT|LO_PUT|LO_FROM_BYTEA|LO_TRUNCATE|DBLINK\w*|GET_LOCK|RELEASE_LOCK|' .
+                'RELEASE_ALL_LOCKS|LOAD_FILE)\b/i', $sql)) {
+            return 'notallowedwords';
+        }
 
         if ($highsecurity) {
             if (preg_match('/\b(ALTER|CREATE|DELETE|DROP|GRANT|INSERT|INTO|TRUNCATE|UPDATE|SET|VACUUM|REINDEX|DISCARD|LOCK|' .
@@ -107,8 +114,8 @@ class report_sql extends report_base {
                 $sql)) {
             return 'notallowedwords';
         }
-        // Only allow INSERT|INTO|CREATE in low security when SQL execution is enabled in the server.
-        if (preg_match('/\b(INSERT|INTO|CREATE)\b/i', $sql) && empty($CFG->block_configurable_reports_enable_sql_execution)) {
+        // Only allow INSERT|INTO|CREATE when SQL execution is enabled.
+        if (preg_match('/\b(INSERT|INTO|CREATE)\b/i', $sql) && !sql_security::is_execution_enabled()) {
             return 'notallowedwords';
         }
 
@@ -224,6 +231,28 @@ class report_sql extends report_base {
     }
 
     /**
+     * The message shown to the report author when the report query fails.
+     *
+     * Database errors can include data from the database, so only developers see them, like the debug information of
+     * any Moodle error. They always go to the server log.
+     *
+     * @param dml_exception $e
+     * @return string
+     */
+    public static function get_query_failed_message(dml_exception $e): string {
+        global $CFG;
+
+        $error = $e->error ?? $e->debuginfo ?? $e->getMessage();
+        error_log('block_configurable_reports: SQL report query failed: ' . $error);
+
+        if (!empty($CFG->debugdeveloper)) {
+            return get_string('queryfailed', 'block_configurable_reports', s($error));
+        }
+
+        return get_string('queryfailedgeneric', 'block_configurable_reports');
+    }
+
+    /**
      * Cast the %%FILTER_VAR%% value, so numbers are bound as numbers (needed in arithmetic on PostgreSQL).
      *
      * @param string $value
@@ -327,13 +356,47 @@ class report_sql extends report_base {
     }
 
     /**
+     * The column names of the report query.
+     *
+     * Forms and calculation summaries only need the names, so the query is run once per request for its first row.
+     *
+     * @return string[] The names, in the order of the query columns.
+     */
+    public function get_column_names(): array {
+        static $cache = [];
+
+        $components = cr_unserialize($this->config->components);
+        if (!isset($components['customsql']['config']->querysql)) {
+            return [];
+        }
+
+        [$sql, $params] = $this->prepare_sql($components['customsql']['config']->querysql);
+        $key = sha1(serialize([$sql, $params]));
+        if (!isset($cache[$key])) {
+            $cache[$key] = [];
+            $rs = $this->execute_query($sql, $params, 1);
+            if ($rs instanceof moodle_recordset) {
+                foreach ($rs as $row) {
+                    $cache[$key] = array_keys((array) $row);
+                    break;
+                }
+                $rs->close();
+            }
+        }
+
+        return $cache[$key];
+    }
+
+    /**
      * execute_query
      *
      * @param string $sql
      * @param array $params
+     * @param int $limitnum Only read these first rows, for a look at the columns. The report limit and execution time are
+     *     left as they are then.
      * @return mixed
      */
-    public function execute_query($sql, $params = []) {
+    public function execute_query($sql, $params = [], int $limitnum = 0) {
         global $DB, $CFG;
 
         // Imported reports do not go through the form validation, so check the query every time it runs.
@@ -350,14 +413,47 @@ class report_sql extends report_base {
 
         $starttime = microtime(true);
 
-        if (preg_match('/\b(INSERT|INTO|CREATE)\b/i', $sql) && !empty($CFG->block_configurable_reports_enable_sql_execution)) {
-            // Run special (dangerous) queries directly.
+        if (preg_match('/\b(INSERT|INTO|CREATE)\b/i', $sql) && sql_security::is_execution_enabled()) {
+            if ($limitnum) {
+                // Statements writing data have no rows to look at.
+                return false;
+            }
+            // Run special (dangerous) queries directly, on the report database: when the remote one is set, its
+            // account decides whether they can write, as for any other report query.
             $this->reportlimit = 0;
-            $results = $DB->execute($sql, $params);
+            $db = self::get_remote_connection() ?? $DB;
+            $results = $db->execute($sql, $params);
         } else {
-            // Ask for one row more than we will show: if it comes back, the limit cut the result set short.
-            $this->reportlimit = $reportlimit;
-            $results = $DB->get_recordset_sql($sql, $params, 0, $reportlimit + 1);
+            // Moodle adds its own LIMIT, so a query ending in LIMIT n [OFFSET m] would get two of them.
+            // Take the query's limit out and pass it to Moodle instead, never above the report limit.
+            $limitfrom = 0;
+            if (preg_match('/\s+LIMIT\s+(\d+)(?:\s+OFFSET\s+(\d+))?\s*$/i', $sql, $matches)) {
+                $sql = substr($sql, 0, -strlen($matches[0]));
+                $limitfrom = (int) ($matches[2] ?? 0);
+                $querylimit = (int) $matches[1];
+            }
+
+            if ($limitnum) {
+                // A limit of 0 is no limit for Moodle.
+                $limitnum = max(1, min($limitnum, $querylimit ?? $limitnum));
+            } else if (isset($querylimit) && $querylimit <= $reportlimit) {
+                // The query's own limit is what cuts the result set, so nothing is truncated.
+                $this->reportlimit = 0;
+            } else {
+                // Ask for one row more than we will show: if it comes back, the limit cut the result set short.
+                $this->reportlimit = $reportlimit;
+            }
+            $rows = $limitnum ?: ($this->reportlimit ? $reportlimit + 1 : $querylimit);
+
+            // The report database is the remote one when it is set, and it is read only either way.
+            $db = self::get_remote_connection() ?? $DB;
+            $results = sql_security::run_read_only($db, function() use ($db, $sql, $params, $limitfrom, $rows) {
+                return $db->get_recordset_sql($sql, $params, $limitfrom, $rows);
+            });
+
+            if ($limitnum) {
+                return $results;
+            }
         }
 
         // Update the execution time in the DB.

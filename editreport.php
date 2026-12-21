@@ -164,9 +164,9 @@ if ($delete && confirm_sesskey()) {
 require_once('editreport_form.php');
 
 if (!empty($report)) {
-    $editform = new report_edit_form('editreport.php', compact('report', 'courseid', 'context'));
+    $editform = new block_configurable_reports_report_form('editreport.php', compact('report', 'courseid', 'context'));
 } else {
-    $editform = new report_edit_form('editreport.php', compact('courseid', 'context'));
+    $editform = new block_configurable_reports_report_form('editreport.php', compact('courseid', 'context'));
 }
 
 if (!empty($report)) {
@@ -212,7 +212,9 @@ if ($editform->is_cancelled()) {
     }
 
     if (!isset($data->remote)) {
-        $data->remote = 0;
+        // Without the remote database settings the option is not in the form, so the report keeps what it had.
+        $remoteinform = \block_configurable_reports\local\sql_security::is_remote_db_configured();
+        $data->remote = (!$remoteinform && !empty($report->remote)) ? $report->remote : 0;
     }
 
     if (!isset($data->cron)) {

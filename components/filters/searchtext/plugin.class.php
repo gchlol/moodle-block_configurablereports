@@ -74,7 +74,7 @@ class plugin_searchtext extends filter_base {
     }
 
     #[\Override]
-    function execute_for_sql_report(string $sql, ?\stdClass $data = null): array {
+    public function execute_for_sql_report(string $sql, ?\stdClass $data = null): array {
         // For backwards compatibility and filters without idnumber, includes old method of matching without idnumber.
         if (!empty($data->idnumber)) {
             $filtersearchtext = optional_param('filter_searchtext_' . $data->idnumber, '', PARAM_RAW);
@@ -144,11 +144,11 @@ class plugin_searchtext extends filter_base {
             [$field, $operator] = array_pad(preg_split('/:/', $output[1]), 2, '');
 
             if (!in_array($operator, ['=', '<', '>', '<=', '>=', '~', 'in'], true)) {
-                throw new moodle_exception('nosuchoperator');
+                throw new moodle_exception('nosuchoperator', 'block_configurable_reports');
             }
 
-            // The field may be "alias.column", which is not a valid named param.
-            $paramname = 'searchtext_' . strtolower(preg_replace('/[^a-z0-9_]/i', '_', $filterstrmatch . '_' . $field));
+            // The field may be "alias.column" or an expression like "concat(...)", which is not a valid named param.
+            $paramname = $this->sql_param_name('searchtext_', $filterstrmatch . '_' . $field);
 
             if ($operator === '~') {
                 // "Contains", case-insensitive, like 5.2 (LIKE '%text%' / ILIKE on PostgreSQL).

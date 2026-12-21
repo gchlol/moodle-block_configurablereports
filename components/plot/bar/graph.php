@@ -34,7 +34,7 @@ $reportid = required_param('reportid', PARAM_INT);
 $courseid = optional_param('courseid', null, PARAM_INT);
 
 if (!$report = $DB->get_record('block_configurable_reports', ['id' => $reportid])) {
-    throw new moodle_exception('reportdoesnotexists');
+    throw new moodle_exception('reportdoesnotexists', 'block_configurable_reports');
 }
 
 if (!$courseid || !$report->global) {
@@ -42,11 +42,11 @@ if (!$courseid || !$report->global) {
 }
 
 if (!$course = $DB->get_record('course', ['id' => $courseid])) {
-    throw new moodle_exception('No such course id');
+    throw new moodle_exception('nosuchcourseid', 'block_configurable_reports');
 }
 
 // Force user login in course (SITE or Course).
-if ((int) $courseid === SITEID) {
+if ($courseid == SITEID) {
     require_login();
     $context = context_system::instance();
 } else {
@@ -60,7 +60,7 @@ $reportclassname = 'report_' . $report->type;
 $reportclass = new $reportclassname($report);
 
 if (!$reportclass->check_permissions($USER->id, $context)) {
-    throw new moodle_exception("No permissions");
+    throw new moodle_exception('badpermissions', 'block_configurable_reports');
 }
 
 $components = cr_unserialize($report->components);
@@ -71,8 +71,7 @@ if (!empty($graphs)) {
     foreach ($graphs as $g) {
         $classname = cr_require_component_plugin('plot', $g['pluginname']);
         if ($g['id'] == $id) {
-            $class = new $classname($report);
-            $series = $class->get_series($g['formdata']);
+            $series = cr_get_graph_data($report->id, $id);
             break;
         }
     }
@@ -95,9 +94,7 @@ if (!empty($graphs)) {
         foreach ($labels as $key => $value) {
             $labellen = strlen($value);
             $labellen > $longestlabel && $longestlabel = $labellen;
-            $invertedlabels[$key] = strip_tags(
-                (preg_match("/[\xE0-\xFA]/", iconv("UTF-8", "ISO-8859-8", $value))) ? $reportclass->utf8_strrev($value) : $value
-            );
+            $invertedlabels[$key] = $reportclass->chart_text(strip_tags((string) $value));
         }
 
         $dataset->addPoints($invertedlabels, "Labels");
@@ -110,16 +107,16 @@ if (!empty($graphs)) {
             $dataset->addPoints($valueset, $name);
         }
 
-        $width = property_exists($g['formdata'], "width") ? $g['formdata']->width : 900;
-        $height = property_exists($g['formdata'], "height") ? $g['formdata']->height : 500;
+        // Imported reports skip the form, so bound the image size as the line and pie charts do.
+        $width = min(max((int) ($g['formdata']->width ?? 900), 100), 4000);
+        $height = min(max((int) ($g['formdata']->height ?? 500), 100), 4000);
 
-        $colorr = property_exists($g['formdata'], "color_r") ? $g['formdata']->color_r : 170;
-        $colorg = property_exists($g['formdata'], "color_g") ? $g['formdata']->color_g : 183;
-        $colorb = property_exists($g['formdata'], "color_b") ? $g['formdata']->color_b : 87;
+        $colorr = min(max((int) ($g['formdata']->color_r ?? 170), 0), 255);
+        $colorg = min(max((int) ($g['formdata']->color_g ?? 183), 0), 255);
+        $colorb = min(max((int) ($g['formdata']->color_b ?? 87), 0), 255);
 
         $padding = 30;
         $fontsize = 8;
-        $fontpath = $CFG->dirroot . "/blocks/configurable_reports/lib/pChart2/fonts";
         $labeloffset = $longestlabel * ($fontsize / 2);
         $minlabeloffset = $padding + 100;
         $maxlabeloffset = $height / 2 + $padding;
@@ -138,7 +135,7 @@ if (!empty($graphs)) {
         $mypicture->myData = $dataset;
 
         $mypicture->setFontProperties([
-            "FontName" => "$fontpath/Cairo-Regular.ttf",
+            "FontName" => $reportclass::chart_font(array_merge($invertedlabels, array_keys($series))),
             "FontSize" => $fontsize,
             "Color" => new \pChart\pColor(0, 0, 0),
         ]);
@@ -187,8 +184,6 @@ if (!empty($graphs)) {
 
         $mypicture->setShadow(false);
         $mypicture->drawLegend($legendx, $legendy);
-        $mypicture->stroke();
-
         $mypicture->autoOutput();
     }
 }

@@ -54,6 +54,7 @@ $string['reportlimit'] = "Report row limit";
 $string['reportlimitinfo'] = "Limit the number of rows that are displayed in the report table
     (Default is 5000 rows. Better to have some limit, so users will not over load the DB engine)";
 
+$string['cachedef_graphdata'] = 'Chart data of the reports shown in the session';
 $string['configurable_reports:addinstance'] = 'Add a new configurable reports block';
 $string['configurable_reports:myaddinstance'] = 'Add a new configurable reports block to MY HOME page';
 $string['configurable_reports:manageownreports'] = "Manage own reports";
@@ -89,7 +90,7 @@ $string['cron_help'] = 'Schedule this query to run each day (At night)';
 $string['errorremotereport'] = 'The repository did not return a report for that name.';
 $string['remote'] = 'Run on remote db';
 $string['remotedescription'] = 'Do you want to run this query on the remote db';
-$string['remote_help'] = 'Do you want to run this query on the remote db';
+$string['remote_help'] = 'Read the data of this report from the remote database set in the plugin settings. SQL reports always run their query there, so this option is not shown for them.';
 $string['setcourseid'] = 'Set courseid';
 
 // Columns.
@@ -211,6 +212,7 @@ If you select the Label field or a field with non-numeric values it will be igno
 
 $string['width'] = "Width";
 $string['height'] = "Height";
+$string['chartsizerange'] = 'Enter a size between {$a->min} and {$a->max} pixels';
 $string['head_data'] = "Graph data";
 $string['head_size'] = "Graph size";
 $string['head_color'] = "Graph background color";
@@ -294,6 +296,7 @@ $string['nosemicolon'] = "No semicolon";
 $string['notselectquery'] = "Only queries that read data are allowed: the query has to start with SELECT or WITH";
 $string['noexplicitprefix'] = "No explicit prefix";
 $string['queryfailed'] = 'Query failed <code><pre>{$a}</pre></code>';
+$string['queryfailedgeneric'] = 'The query failed. Check its syntax and the names of its tables and columns. The database error is in the server log, and shown here when developer debugging is on.';
 $string['norowsreturned'] = "No rows returned";
 
 $string['listofsqlreports'] = 'Press F11 when cursor is in the editor to toggle full screen editing. Esc can also be used to exit
@@ -315,6 +318,16 @@ $string['nosqlpermissions'] = 'You do not have permission to manage SQL reports'
 $string['badpermissions'] = 'You do not have permission to perform this action';
 $string['reportdoesnotexists'] = 'The report does not exist';
 $string['badcomponent'] = 'Invalid report component';
+$string['cannotduplicate'] = 'The report could not be duplicated';
+$string['cannotupdatereport'] = 'The report could not be updated';
+$string['errorsaving'] = 'The report component could not be saved';
+$string['errorsavingreport'] = 'The report could not be saved';
+$string['invalidfiltervalue'] = 'The filter value is not valid';
+$string['nocolumns'] = 'The report has no columns';
+$string['nosuchcolumn'] = 'The column does not exist';
+$string['nosuchcourseid'] = 'The course does not exist';
+$string['nosuchoperator'] = 'The operator is not valid';
+$string['nosuchplugin'] = 'The plugin does not exist';
 $string['exportreport'] = "Export report";
 
 $string['download'] = "Download";
@@ -339,7 +352,6 @@ $string['stat'] = 'Statistic';
 $string['statslogins'] = 'Logins in the platform';
 $string['activityview'] = 'Activity views';
 $string['activitypost'] = 'Activity posts';
-$string[''] = '';
 $string['globalstatsshouldbeenabled'] = 'Site statistics must be enabled. Go to Admin -> Server -> Statistics';
 
 $string['xaxis'] = 'X Axis';
@@ -380,6 +392,7 @@ $string['template_marks_help'] = '<p>You can use any of this replacement marks:<
 <li>##exportoptions## - For including the export options</li>
 <li>##calculationstable## - For including the calculations table</li>
 <li>##pagination## - For including the pagination </li>
+<li>##totalrecords## - For including the number of records. The total record count is then not added after the footer</li>
 
 </ul>';
 
@@ -468,11 +481,11 @@ $string['filtercoursecategories'] = 'Category course filter';
 $string['filtercoursecategories_summary'] = 'Filter courses by their any parent category';
 
 $string['dbhost'] = "DB Host";
-$string['dbhostinfo'] = "Remote Database host name (on which, we will be executing our SQL queries)";
+$string['dbhostinfo'] = 'Remote database host name. When the four remote database settings are filled in, SQL reports run their queries on that database, whatever each report says.';
 $string['dbname'] = "DB Name";
 $string['dbnameinfo'] = "Remote Database name (on which, we will be executing our SQL queries)";
 $string['dbuser'] = "DB Username";
-$string['dbuserinfo'] = "Remote Database username (should have SELECT privileges on above DB)";
+$string['dbuserinfo'] = 'Remote database username. It should only have SELECT privileges, on the tables reports need, and no access to tables holding secrets such as config, config_plugins, external_tokens, sessions or the password column of user.';
 $string['dbpass'] = "DB Password";
 $string['dbpassinfo'] = "Remote Database password (for above username)";
 
@@ -505,10 +518,13 @@ $string['sendemail'] = 'Send email';
 $string['taskruncronreports'] = 'Run the SQL reports scheduled to run daily';
 
 $string['sqlsecurity'] = 'SQL Security';
-$string['sqlsecurityinfo'] = 'Disable for executing SQL queries with statements for inserting data';
+$string['sqlsecurityinfo'] = 'When on, SQL reports are checked more strictly: no semicolons, and table names have to use prefix_ instead of the real prefix. SQL reports can only run statements that write data (INSERT and CREATE) when this setting is off and $CFG->block_configurable_reports_enable_sql_execution is set in config.php. This setting checks queries against a list of keywords and functions, it does not make SQL reports read only: users who can manage SQL reports can read any data in the database, such as session ids and web service tokens. Only grant block/configurable_reports:managesqlreports to site administrators.';
+$string['sqlexecutionstate_disabled'] = 'Current state: SQL reports cannot run statements that write data.';
+$string['sqlexecutionstate_enabled'] = 'Current state: SQL reports can run statements that write data, because this setting is off and config.php sets $CFG->block_configurable_reports_enable_sql_execution.';
+$string['sqlexecutionstate_securityon'] = 'Current state: SQL reports cannot run statements that write data. config.php sets $CFG->block_configurable_reports_enable_sql_execution, so turning this setting off would allow them.';
 $string['allowedsqlusers'] = 'SQL report users';
 $string['allowedsqlusersinfo'] =
-    'If you wish to only allow certain admin users to manage sql reports, add a list of usernames separated by commas. They must also have the block/configurable_reports:managesqlreports capability.';
+    'If you wish to only allow certain admin users to manage sql reports, add a list of usernames separated by commas. They must also have the block/configurable_reports:managesqlreports capability. Users who manage SQL reports can read any data in the database, so they should be trusted as site administrators.';
 $string['global'] = 'Global report';
 $string['enableglobal'] = 'This is a global report (accessible from any course)';
 $string['global_help'] =
@@ -564,7 +580,7 @@ $string['sessionlimittime_help'] = 'The limit between clicks defines if two clic
 $string['excludedeletedusers'] = 'Exclude deleted users (only for SQL reports)';
 
 // Privacy provider.
-$string['privacy:metadata:block_configurable_reports'] = 'The configurable reports block contains customizable course reports.';
+$string['privacy:metadata:block_configurable_reports'] = 'The configurable reports block contains customizable course reports. Reports are considered to be owned by the institution: when the user who created a report is deleted, the report is kept and only the link to its creator is removed. The name, description and configuration of the report are kept as they are, and may contain text written by its creator.';
 $string['privacy:metadata:block_configurable_reports:courseid'] = 'Course ID';
 $string['privacy:metadata:block_configurable_reports:ownerid'] = 'The ID of the user who created the report';
 $string['privacy:metadata:block_configurable_reports:visible'] = 'Whether the report is visible or not';
@@ -573,7 +589,7 @@ $string['privacy:metadata:block_configurable_reports:name'] = 'The name of the r
 $string['privacy:metadata:block_configurable_reports:summary'] = 'The description of the report';
 $string['privacy:metadata:block_configurable_reports:type'] = 'The type of the report';
 $string['privacy:metadata:block_configurable_reports:components'] = 'The configuration of the report. It contains the query,
- the filters...';
+ the filters and any other text written by the creator of the report.';
 $string['privacy:metadata:block_configurable_reports:lastexecutiontime'] = 'Time this report took to run last time it was executed,
  in milliseconds.';
 // Filter forms.
@@ -600,13 +616,13 @@ $string['generalcolorpalette_help'] = 'Hexadecimal color codes for general use i
 by new lines in the order you wish them to be used in the pie chart.';
 
 $string['checksql_execution'] = 'Block Configurable Reports SQL execution';
-$string['checksql_execution_ok'] = 'SQL execution is disabled.';
+$string['checksql_execution_ok'] = 'SQL reports cannot run statements that write data.';
 
-$string['checksql_execution_warning'] = 'It is recommended to disable SQL execution to avoid execution of arbitrary SQL code in
-your server.';
-$string['checksql_execution_details'] = 'By allowing SQL code execution there is a potential security issue with users adding
-arbitrary code. SQL code execution should be disable to only allow SQL queries for reading/retreaving data. SQL execution can
-be disabled in your config.php file by setting $CFG->block_configurable_reports_enable_sql_execution to 0';
+$string['checksql_execution_warning'] = 'SQL reports can run statements that write data (INSERT and CREATE).';
+$string['checksql_execution_details'] = 'SQL reports only run statements that write data when the SQL Security setting is off and
+$CFG->block_configurable_reports_enable_sql_execution is set in config.php. config.php cannot be changed from the web, so an
+administrator account alone cannot allow them. To stop them, turn on the SQL Security setting or remove that line from config.php.';
+$string['checksql_readonly_unsupported'] = 'SQL reports cannot run read only on this database, only on PostgreSQL, MySQL and MariaDB. Set the remote database settings of the plugin to a database account that can only read data.';
 $string['csvdelimiter'] = 'CSV delimiter';
 $string['csvdelimiter_cfg'] = 'cfg';
 $string['csvdelimiter_colon'] = 'colon';

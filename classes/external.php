@@ -32,6 +32,19 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use moodle_exception;
 
+defined('MOODLE_INTERNAL') || die();
+
+// The core_external classes exist since Moodle 4.2. On Moodle 4.0 and 4.1 the same classes are global ones defined in
+// lib/externallib.php, so alias them to the namespaced names. Moodle 4.2 and later never load the deprecated library.
+if (!class_exists(external_api::class)) {
+    global $CFG;
+    require_once($CFG->libdir . '/externallib.php');
+    class_alias(\external_api::class, external_api::class);
+    class_alias(\external_function_parameters::class, external_function_parameters::class);
+    class_alias(\external_single_structure::class, external_single_structure::class);
+    class_alias(\external_value::class, external_value::class);
+}
+
 /**
  * This is the external API for this component.
  *
@@ -77,6 +90,7 @@ class external extends external_api {
         } else {
             // Permissions are always checked in the report's own course, only global reports can run in another course.
             $courseid = (int) $params['courseid'];
+            $report->homecourseid = $report->courseid;
             if ($courseid && $report->global) {
                 $report->courseid = $courseid;
             } else {
@@ -119,7 +133,7 @@ class external extends external_api {
         }
 
         return [
-            'data' => json_encode($json, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
+            'data' => json_encode($json, JSON_UNESCAPED_UNICODE),
             'warnings' => $warnings,
         ];
     }

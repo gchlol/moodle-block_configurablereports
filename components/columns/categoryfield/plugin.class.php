@@ -65,6 +65,12 @@ class plugin_categoryfield extends plugin_base {
     public function execute($data, $row) {
         global $DB;
 
+        // Imported reports skip the form, so only show the category columns that the form offers.
+        if (!isset($data->column) || !is_string($data->column) ||
+                !array_key_exists($data->column, $DB->get_columns('course_categories'))) {
+            return '';
+        }
+
         // Data -> Plugin configuration data.
         // Row -> Complet course row c->id, c->fullname, etc...
 

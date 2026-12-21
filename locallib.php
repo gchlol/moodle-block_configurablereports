@@ -24,33 +24,6 @@
  */
 
 /**
- * cr_print_js_function
- *
- * @return void
- */
-function cr_print_js_function() {
-    echo '<script>
-        function printDiv(id) {
-            let cdiv, tmpw;
-
-            cdiv = document.getElementById(id);
-            tmpw = window.open(" ", "Print");
-
-            tmpw.document.open();
-            tmpw.document.write(\'<html><body>\');
-            tmpw.document.write(cdiv.innerHTML);
-            tmpw.document.write(\'</body></html>\');
-            tmpw.document.close();
-
-            setTimeout(function() {
-                tmpw.print();
-                tmpw.close();
-            }, 1000);
-        }
-    </script>';
-}
-
-/**
  * cr_add_jsdatatables
  *
  * @param string $cssid
@@ -62,6 +35,7 @@ function cr_add_jsdatatables(string $cssid, moodle_page $page) {
     $data['selector'] = $cssid;
 
     $page->requires->string_for_js('thousandssep', 'langconfig');
+    $page->requires->string_for_js('all', 'moodle');
     $page->requires->strings_for_js(
         [
             'datatables_sortascending',
@@ -163,6 +137,45 @@ function urldecode_recursive($var) {
 }
 
 /**
+ * Keep the data of a report chart in the session, for the image that draws it, and return the image URL.
+ *
+ * The data used to travel in the image URL, which wrote report data to the web server logs, broke long reports
+ * and let anyone draw any data under the name of a report.
+ *
+ * @param string $plot The plot plugin.
+ * @param object $report The report record.
+ * @param string $id The id of the chart in the report.
+ * @param array $data The data the chart draws.
+ * @return string
+ */
+function cr_get_graph_url(string $plot, object $report, string $id, array $data): string {
+    $key = $report->id . '_' . $id . '_' . sha1(serialize($data));
+    cache::make('block_configurable_reports', 'graphdata')->set($key, $data);
+
+    $params = ['reportid' => $report->id, 'id' => $id, 'courseid' => $report->courseid, 'key' => $key];
+
+    return (new moodle_url('/blocks/configurable_reports/components/plot/' . $plot . '/graph.php', $params))->out(false);
+}
+
+/**
+ * The data of the report chart an image draws, kept by cr_get_graph_url().
+ *
+ * @param int $reportid
+ * @param string $id The id of the chart in the report.
+ * @return array Empty when the session does not have it.
+ */
+function cr_get_graph_data(int $reportid, string $id): array {
+    $key = required_param('key', PARAM_ALPHANUMEXT);
+    // The key names the chart it was kept for, so it cannot draw the data of another one.
+    if (strpos($key, $reportid . '_' . $id . '_') !== 0) {
+        return [];
+    }
+    $data = cache::make('block_configurable_reports', 'graphdata')->get($key);
+
+    return is_array($data) ? $data : [];
+}
+
+/**
  * cr_get_my_reports
  *
  * @param int $courseid
@@ -173,14 +186,14 @@ function urldecode_recursive($var) {
 function cr_get_my_reports(int $courseid, int $userid, bool $allcourses = true): array {
     global $DB;
 
-    if ($courseid === SITEID) {
+    if ($courseid == SITEID) {
         $context = context_system::instance();
     } else {
         $context = context_course::instance($courseid);
     }
 
     if (has_capability('block/configurable_reports:managereports', $context, $userid)) {
-        if ($courseid === SITEID && $allcourses) {
+        if ($courseid == SITEID && $allcourses) {
             $reports = $DB->get_records('block_configurable_reports', null, 'name ASC');
         } else {
             $reports = $DB->get_records('block_configurable_reports', ['courseid' => $courseid], 'name ASC');
@@ -264,6 +277,63 @@ function cr_require_component_plugin(string $component, string $pluginname): str
 }
 
 /**
+ * The report types a component plugin supports, as listed in its reporttypes property.
+ *
+ * @param string $component
+ * @param string $pluginname
+ * @param stdClass $report The report the plugin would run in.
+ * @return string[] Empty for unknown plugins.
+ */
+function cr_get_component_plugin_reporttypes(string $component, string $pluginname, stdClass $report): array {
+    static $cache = [];
+
+    $key = $component . '/' . $pluginname;
+    if (!array_key_exists($key, $cache)) {
+        $cache[$key] = [];
+        if (in_array($pluginname, cr_get_component_plugins($component), true)) {
+            $classname = cr_require_component_plugin($component, $pluginname);
+            $cache[$key] = (new $classname($report))->reporttypes;
+        }
+    }
+
+    return $cache[$key];
+}
+
+/**
+ * Remove the component elements whose plugin does not support the report type.
+ *
+ * The component forms only offer the plugins of the report type, but imported reports skip them. Plugins expect the
+ * rows of their report types: a course field column in a users report would display user records.
+ *
+ * @param array $components
+ * @param stdClass $report The report, with its type.
+ * @return array
+ */
+function cr_remove_unsupported_component_plugins(array $components, stdClass $report): array {
+    foreach ($components as $comp => $compdata) {
+        if (!is_array($compdata) || !isset($compdata['elements'])) {
+            continue;
+        }
+        $elements = [];
+        foreach ((array) $compdata['elements'] as $element) {
+            $pluginname = is_array($element) ? ($element['pluginname'] ?? null) : null;
+            // Old reports may store the plugin name as an array, as report_base handles.
+            if (is_array($pluginname)) {
+                $pluginname = reset($pluginname);
+            }
+            if (!is_string($pluginname) ||
+                    !in_array($report->type ?? '', cr_get_component_plugin_reporttypes($comp, $pluginname, $report), true)) {
+                continue;
+            }
+            $elements[] = $element;
+        }
+        $components[$comp]['elements'] = $elements;
+    }
+
+    return $components;
+}
+
+/**
  * Operators allowed in the course and user field conditions.
  *
  * @return string[]
@@ -310,7 +380,7 @@ function cr_check_report_permissions($report, int $userid, context $context) {
  */
 function cr_get_report_plugins(int $courseid): array {
     $pluginoptions = [];
-    $context = ($courseid === SITEID) ? context_system::instance() : context_course::instance($courseid);
+    $context = ($courseid == SITEID) ? context_system::instance() : context_course::instance($courseid);
     $plugins = get_list_of_plugins('blocks/configurable_reports/reports');
 
     if ($plugins) {
@@ -526,7 +596,9 @@ function cr_print_table(object $table, bool $return = false) {
     }
     $output .= '</table>' . "\n";
     $output .= '<input type="hidden" name="courseid" value="' . $COURSE->id . '">';
-    if ($isuserid != -1) {
+    // The emails are sent from the current course, see send_emails.php.
+    $emailcontext = ($COURSE->id == SITEID) ? context_system::instance() : context_course::instance($COURSE->id);
+    if ($isuserid != -1 && has_capability('moodle/course:bulkmessaging', $emailcontext)) {
         $output .= html_writer::empty_tag('input', ['type' => 'submit', 'class' => 'btn btn-secondary',
             'value' => get_string('sendemail', 'block_configurable_reports')]);
     }
@@ -661,6 +733,32 @@ function cr_make_categories_list(&$list, &$parents, $requiredcapability = '', $e
 }
 
 /**
+ * Build the XML file a report is exported to, which cr_import_xml() reads back.
+ *
+ * @param stdClass $report The report record.
+ * @param string $version The plugin version.
+ * @return string
+ */
+function cr_export_xml(stdClass $report, string $version): string {
+    $data = '<?xml version="1.0" encoding="UTF-8" ?>' . "\n";
+    $data .= '<report version="' . s($version) . '">';
+
+    $reportdata = (array) $report;
+    unset($reportdata['id'], $reportdata['courseid'], $reportdata['ownerid']);
+
+    $reportdata['components'] = base64_encode($reportdata['components']);
+
+    foreach ($reportdata as $key => $value) {
+        // A CDATA section cannot contain its end marker, so it is split in two sections, otherwise a value
+        // such as the summary could close it and add elements of its own.
+        $value = str_replace(']]>', ']]]]><![CDATA[>', (string) $value);
+        $data .= "<$key><![CDATA[$value]]></$key>\n";
+    }
+
+    return $data . "</report>";
+}
+
+/**
  * cr_import_xml
  *
  * @param string $xml
@@ -688,6 +786,10 @@ function cr_import_xml(string $xml, object $course) {
             if (!in_array($key, $allowedfields, true)) {
                 continue;
             }
+            // The export writes every field once, a repeated one could hide the value the report really had.
+            if (count($val) !== 1) {
+                throw new moodle_exception('errorimporting', 'block_configurable_reports');
+            }
             if ($key === 'components') {
                 $val[0]['#'] = base64_decode(trim($val[0]['#']));
                 // Fix url_encode " and ' when importing SQL queries.
@@ -709,6 +811,14 @@ function cr_import_xml(string $xml, object $course) {
         $allowedtypes = array_keys(cr_get_report_plugins((int) $course->id));
         if (empty($newreport->type) || !in_array($newreport->type, $allowedtypes, true)) {
             throw new moodle_exception('nosqlpermissions', 'block_configurable_reports');
+        }
+
+        if (isset($newreport->components)) {
+            // Only keep the plugins that the component forms offer for the report type.
+            $components = cr_remove_unsupported_component_plugins(cr_unserialize($newreport->components), $newreport);
+            $newreport->components = cr_serialize(
+                cr_clean_imported_report_columns($components, (int) $course->id, $newreport->type)
+            );
         }
 
         // Only keep known export formats.
@@ -779,6 +889,37 @@ function cr_clean_imported_components(array $components): array {
     }
 
     return $cleaned;
+}
+
+/**
+ * Remove the imported report columns that embed a report the user could not choose in the report column form.
+ *
+ * @param array $components
+ * @param int $courseid The course the report is imported to.
+ * @param string $reporttype The type of the imported report.
+ * @return array
+ */
+function cr_clean_imported_report_columns(array $components, int $courseid, string $reporttype): array {
+    global $CFG, $USER;
+
+    if (empty($components['columns']['elements'])) {
+        return $components;
+    }
+
+    require_once($CFG->dirroot . '/blocks/configurable_reports/components/columns/reportcolumn/plugin.class.php');
+    $allowed = array_keys(plugin_reportcolumn::get_reports_to_embed($courseid, (int) $USER->id, $reporttype));
+
+    $elements = [];
+    foreach ($components['columns']['elements'] as $element) {
+        if ($element['pluginname'] === 'reportcolumn' &&
+                !in_array((int) ($element['formdata']->reportid ?? 0), $allowed, true)) {
+            continue;
+        }
+        $elements[] = $element;
+    }
+    $components['columns']['elements'] = $elements;
+
+    return $components;
 }
 
 /**

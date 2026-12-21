@@ -34,7 +34,7 @@ $reportid = required_param('reportid', PARAM_INT);
 $courseid = optional_param('courseid', null, PARAM_INT);
 
 if (!$report = $DB->get_record('block_configurable_reports', ['id' => $reportid])) {
-    throw new moodle_exception('reportdoesnotexists');
+    throw new moodle_exception('reportdoesnotexists', 'block_configurable_reports');
 }
 
 if (!$courseid || !$report->global) {
@@ -42,11 +42,11 @@ if (!$courseid || !$report->global) {
 }
 
 if (!$course = $DB->get_record('course', ['id' => $courseid])) {
-    throw new moodle_exception("No such course id");
+    throw new moodle_exception('nosuchcourseid', 'block_configurable_reports');
 }
 
 // Force user login in course (SITE or Course).
-if ((int) $course->id === SITEID) {
+if ($course->id == SITEID) {
     require_login();
     $context = context_system::instance();
 } else {
@@ -61,7 +61,7 @@ $reportclassname = 'report_' . $report->type;
 $reportclass = new $reportclassname($report);
 
 if (!$reportclass->check_permissions($USER->id, $context)) {
-    throw new moodle_exception("No permissions");
+    throw new moodle_exception('badpermissions', 'block_configurable_reports');
 }
 
 $components = cr_unserialize($report->components);
@@ -72,9 +72,9 @@ if (!empty($graphs)) {
     foreach ($graphs as $g) {
         $classname = cr_require_component_plugin('plot', $g['pluginname']);
         if ($g['id'] == $id) {
-            $class = new $classname($report);
-            $series = $class->get_series($g['formdata']);
-            $colors = $class->get_color_palette($g['formdata']);
+            $data = cr_get_graph_data($report->id, $id);
+            $series = $data['series'] ?? [[], []];
+            $colors = $data['colors'] ?? [];
             break;
         }
     }
@@ -90,9 +90,7 @@ if (!empty($graphs)) {
         // Invert/Reverse Hebrew labels so it can be rendered using PHP imagettftext().
         $invertedlabels = [];
         foreach ($series[0] as $key => $value) {
-            $invertedlabels[$key] = strip_tags(
-                (preg_match("/[\xE0-\xFA]/", iconv("UTF-8", "ISO-8859-8", $value))) ? $reportclass->utf8_strrev($value) : $value
-            );
+            $invertedlabels[$key] = $reportclass->chart_text(strip_tags((string) $value));
         }
 
         // The values are added first, because getPieParams() plots the first serie that is not the abscissa.
@@ -112,16 +110,15 @@ if (!empty($graphs)) {
             $dataset->savePalette($palette);
         }
 
-        $fontpath = $CFG->dirroot . "/blocks/configurable_reports/lib/pChart2/fonts";
         $width = 450;
-        // The series come from the request, so bound the canvas they size.
+        // A report can have many rows, so bound the canvas they size.
         $height = min(200 + (count($series[0]) * 10), 4000);
         $radius = 90;
 
         $mypicture = new \pChart\pDraw($width, $height);
         $mypicture->myData = $dataset;
         $mypicture->setFontProperties([
-            "FontName" => "$fontpath/Cairo-Regular.ttf",
+            "FontName" => $reportclass::chart_font($invertedlabels),
             "FontSize" => 8,
             "Color" => new \pChart\pColor(0, 0, 0),
         ]);

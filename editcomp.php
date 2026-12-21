@@ -34,14 +34,14 @@ $id = required_param('id', PARAM_INT);
 $comp = required_param('comp', PARAM_ALPHA);
 
 if (!$report = $DB->get_record('block_configurable_reports', ['id' => $id])) {
-    throw new moodle_exception('reportdoesnotexists');
+    throw new moodle_exception('reportdoesnotexists', 'block_configurable_reports');
 }
 
 // Permissions must always be checked in the report's own course.
 $courseid = $report->courseid;
 
 if (!$course = $DB->get_record("course", ['id' => $courseid])) {
-    throw new moodle_exception("No such course id");
+    throw new moodle_exception('nosuchcourseid', 'block_configurable_reports');
 }
 
 // Force user login in course (SITE or Course).
@@ -56,8 +56,6 @@ if ($course->id == SITEID) {
 $PAGE->set_url('/blocks/configurable_reports/editreport.php', ['id' => $id, 'comp' => $comp]);
 $PAGE->set_context($context);
 $PAGE->set_pagelayout('incourse');
-
-$PAGE->requires->js('/blocks/configurable_reports/js/configurable_reports.js');
 
 $hasreportscap = has_capability('block/configurable_reports:managereports', $context);
 if (!$hasreportscap && !has_capability('block/configurable_reports:manageownreports', $context)) {
@@ -78,7 +76,7 @@ $reportclassname = 'report_' . $report->type;
 $reportclass = new $reportclassname($report->id);
 
 if (!in_array($comp, $reportclass->components)) {
-    throw new moodle_exception('badcomponent');
+    throw new moodle_exception('badcomponent', 'block_configurable_reports');
 }
 
 $elements = cr_unserialize($report->components);
@@ -145,6 +143,18 @@ echo $OUTPUT->header();
 $currenttab = $comp;
 require('tabs.php');
 
+// The help explains the whole tab, so it goes next to the tab's heading rather than below its contents.
+if ($compclass->help) {
+    echo $OUTPUT->heading_with_help(
+        get_string('comp_' . $comp, 'block_configurable_reports'),
+        'comp_' . $comp,
+        'block_configurable_reports',
+        '',
+        '',
+        3
+    );
+}
+
 if ($elements) {
     $table = new stdclass;
     $table->head = [get_string('idnumber'), get_string('name'), get_string('summary'), get_string('edit')];
@@ -198,28 +208,17 @@ if ($compclass->plugins) {
     $attributes = ['id' => 'menuplugin'];
 
     echo html_writer::select($optionsplugins, 'plugin', '', ['' => get_string('choose')], $attributes);
-    $OUTPUT->add_action_handler(
-        new component_action('change', 'menuplugin', ['url' => "editplugin.php?id=" . $id . "&comp=" . $comp . "&sesskey=" . sesskey() . "&pname="]),
-        'menuplugin'
-    );
+    // Plugins without a form are added as soon as they are chosen, so the URL carries the sesskey.
+    $pluginurl = new moodle_url('/blocks/configurable_reports/editplugin.php',
+        ['id' => $id, 'comp' => $comp, 'sesskey' => sesskey()]);
+    $PAGE->requires->js_call_amd('block_configurable_reports/main', 'select_redirect',
+        [['selectid' => 'menuplugin', 'url' => $pluginurl->out(false), 'param' => 'pname']]);
     echo '</p>';
     echo '</div>';
 }
 
 if ($compclass->form) {
     $editform->display();
-}
-
-if ($compclass->help) {
-    echo '<div class="boxaligncenter">';
-    echo '<p class="centerpara">';
-    echo $OUTPUT->help_icon(
-        'comp_' . $comp,
-        'block_configurable_reports',
-        get_string('comp_' . $comp, 'block_configurable_reports')
-    );
-    echo '</p>';
-    echo '</div>';
 }
 
 echo $OUTPUT->footer();
