@@ -319,13 +319,14 @@ abstract class report_base {
      * @return void
      */
     public function check_filters_request(): void {
+        global $CFG;
 
         $components = cr_unserialize($this->config->components);
         $filters = $components['filters']['elements'] ?? [];
 
         if (!empty($filters)) {
-            require_once('filter_form.php');
-            $filterform = new report_edit_form(null, $this);
+            require_once($CFG->dirroot . '/blocks/configurable_reports/filter_form.php');
+            $filterform = new block_configurable_reports_filter_form(null, $this);
 
             $this->filterparams = $this->read_filter_params($filterform->get_filter_names());
             $filterform->set_data((object) $this->filterparams);

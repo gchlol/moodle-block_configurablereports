@@ -164,9 +164,9 @@ if ($delete && confirm_sesskey()) {
 require_once('editreport_form.php');
 
 if (!empty($report)) {
-    $editform = new report_edit_form('editreport.php', compact('report', 'courseid', 'context'));
+    $editform = new block_configurable_reports_report_form('editreport.php', compact('report', 'courseid', 'context'));
 } else {
-    $editform = new report_edit_form('editreport.php', compact('courseid', 'context'));
+    $editform = new block_configurable_reports_report_form('editreport.php', compact('courseid', 'context'));
 }
 
 if (!empty($report)) {

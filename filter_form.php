@@ -29,12 +29,12 @@ global $CFG;
 require_once($CFG->libdir . '/formslib.php');
 
 /**
- * Class report_edit_form
+ * Class block_configurable_reports_filter_form
  *
  * @package   block_configurable_reports
  * @author    Juan leyva <http://www.twitter.com/jleyvadelgado>
  */
-class report_edit_form extends moodleform {
+class block_configurable_reports_filter_form extends moodleform {
 
     /**
      * Form definition
