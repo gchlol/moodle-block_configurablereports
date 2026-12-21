@@ -54,7 +54,8 @@ class plugin_usermodoutline extends plugin_base {
     public function summary(object $data): string {
         global $DB;
         // Should be a better way to do this.
-        if ($cm = $DB->get_record('course_modules', ['id' => $data->cmid])) {
+        // Imported reports skip the form, which only offers the modules of the report's course.
+        if ($cm = $DB->get_record('course_modules', ['id' => (int) ($data->cmid ?? 0), 'course' => $this->report->courseid])) {
             $modname = $DB->get_field('modules', 'name', ['id' => $cm->module]);
             if ($name = $DB->get_field("$modname", 'name', ['id' => $cm->instance])) {
                 return format_string($data->columname . ' (' . $name . ')');
@@ -80,7 +81,8 @@ class plugin_usermodoutline extends plugin_base {
         // Row -> Complet user row c->id, c->fullname, etc...
 
         global $DB, $CFG;
-        if ($cm = $DB->get_record('course_modules', ['id' => $data->cmid])) {
+        // Imported reports skip the form, which only offers the modules of the report's course.
+        if ($cm = $DB->get_record('course_modules', ['id' => (int) ($data->cmid ?? 0), 'course' => $this->report->courseid])) {
             $mod = $DB->get_record('modules', ['id' => $cm->module]);
             if ($instance = $DB->get_record("$mod->name", ['id' => $cm->instance])) {
                 $libfile = "$CFG->dirroot/mod/$mod->name/lib.php";

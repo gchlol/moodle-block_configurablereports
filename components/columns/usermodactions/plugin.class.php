@@ -54,7 +54,7 @@ class plugin_usermodactions extends plugin_base {
     public function summary(object $data): string {
         global $DB;
         // Should be a better way to do this.
-        if ($cm = $DB->get_record('course_modules', ['id' => $data->cmid])) {
+        if ($cm = $DB->get_record('course_modules', ['id' => (int) ($data->cmid ?? 0), 'course' => $this->report->courseid])) {
             $modname = $DB->get_field('modules', 'name', ['id' => $cm->module]);
             if ($name = $DB->get_field("$modname", 'name', ['id' => $cm->instance])) {
                 return format_string($data->columname . ' (' . $name . ')');
@@ -77,6 +77,12 @@ class plugin_usermodactions extends plugin_base {
         // Data -> Plugin configuration data.
         // Row -> Complet user row c->id, c->fullname, etc...
         require_once($CFG->dirroot . "/blocks/configurable_reports/locallib.php");
+
+        // Imported reports skip the form, which only offers the modules of the report's course.
+        if (empty($data->cmid) ||
+                !$DB->record_exists('course_modules', ['id' => (int) $data->cmid, 'course' => $this->report->courseid])) {
+            return 0;
+        }
 
         [$uselegacyreader, $useinternalreader, $logtable] = cr_logging_info();
 
