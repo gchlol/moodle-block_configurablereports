@@ -137,6 +137,15 @@ abstract class report_base {
             $this->config = $report;
         }
 
+        // Reports imported before the import checked the report type may have plugins that do not support it.
+        if (!empty($this->config->components) && !empty($this->config->type)) {
+            $components = cr_unserialize($this->config->components);
+            $supported = cr_remove_unsupported_component_plugins($components, $this->config);
+            if ($supported != $components) {
+                $this->config->components = cr_serialize($supported);
+            }
+        }
+
         $this->currentuser = $USER;
         $this->currentcourseid = $this->config->courseid;
         $this->init();

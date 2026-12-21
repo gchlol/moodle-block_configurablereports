@@ -63,6 +63,13 @@ class plugin_coursefield extends plugin_base {
      * @return string
      */
     public function execute($data, $row) {
+        global $DB;
+
+        // Imported reports skip the form, so only show the course columns that the form offers.
+        if (!isset($data->column) || !is_string($data->column) ||
+                !array_key_exists($data->column, $DB->get_columns('course'))) {
+            return '';
+        }
 
         // Data -> Plugin configuration data.
         // Row -> Complet course row c->id, c->fullname, etc...

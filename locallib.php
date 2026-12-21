@@ -304,6 +304,63 @@ function cr_require_component_plugin(string $component, string $pluginname): str
 }
 
 /**
+ * The report types a component plugin supports, as listed in its reporttypes property.
+ *
+ * @param string $component
+ * @param string $pluginname
+ * @param stdClass $report The report the plugin would run in.
+ * @return string[] Empty for unknown plugins.
+ */
+function cr_get_component_plugin_reporttypes(string $component, string $pluginname, stdClass $report): array {
+    static $cache = [];
+
+    $key = $component . '/' . $pluginname;
+    if (!array_key_exists($key, $cache)) {
+        $cache[$key] = [];
+        if (in_array($pluginname, cr_get_component_plugins($component), true)) {
+            $classname = cr_require_component_plugin($component, $pluginname);
+            $cache[$key] = (new $classname($report))->reporttypes;
+        }
+    }
+
+    return $cache[$key];
+}
+
+/**
+ * Remove the component elements whose plugin does not support the report type.
+ *
+ * The component forms only offer the plugins of the report type, but imported reports skip them. Plugins expect the
+ * rows of their report types: a course field column in a users report would display user records.
+ *
+ * @param array $components
+ * @param stdClass $report The report, with its type.
+ * @return array
+ */
+function cr_remove_unsupported_component_plugins(array $components, stdClass $report): array {
+    foreach ($components as $comp => $compdata) {
+        if (!is_array($compdata) || !isset($compdata['elements'])) {
+            continue;
+        }
+        $elements = [];
+        foreach ((array) $compdata['elements'] as $element) {
+            $pluginname = is_array($element) ? ($element['pluginname'] ?? null) : null;
+            // Old reports may store the plugin name as an array, as report_base handles.
+            if (is_array($pluginname)) {
+                $pluginname = reset($pluginname);
+            }
+            if (!is_string($pluginname) ||
+                    !in_array($report->type ?? '', cr_get_component_plugin_reporttypes($comp, $pluginname, $report), true)) {
+                continue;
+            }
+            $elements[] = $element;
+        }
+        $components[$comp]['elements'] = $elements;
+    }
+
+    return $components;
+}
+
+/**
  * Operators allowed in the course and user field conditions.
  *
  * @return string[]
@@ -784,8 +841,10 @@ function cr_import_xml(string $xml, object $course) {
         }
 
         if (isset($newreport->components)) {
+            // Only keep the plugins that the component forms offer for the report type.
+            $components = cr_remove_unsupported_component_plugins(cr_unserialize($newreport->components), $newreport);
             $newreport->components = cr_serialize(
-                cr_clean_imported_report_columns(cr_unserialize($newreport->components), (int) $course->id, $newreport->type)
+                cr_clean_imported_report_columns($components, (int) $course->id, $newreport->type)
             );
         }
 
