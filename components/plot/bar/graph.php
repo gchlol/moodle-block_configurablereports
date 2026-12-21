@@ -107,12 +107,13 @@ if (!empty($graphs)) {
             $dataset->addPoints($valueset, $name);
         }
 
-        $width = property_exists($g['formdata'], "width") ? $g['formdata']->width : 900;
-        $height = property_exists($g['formdata'], "height") ? $g['formdata']->height : 500;
+        // Imported reports skip the form, so bound the image size as the line and pie charts do.
+        $width = min(max((int) ($g['formdata']->width ?? 900), 100), 4000);
+        $height = min(max((int) ($g['formdata']->height ?? 500), 100), 4000);
 
-        $colorr = property_exists($g['formdata'], "color_r") ? $g['formdata']->color_r : 170;
-        $colorg = property_exists($g['formdata'], "color_g") ? $g['formdata']->color_g : 183;
-        $colorb = property_exists($g['formdata'], "color_b") ? $g['formdata']->color_b : 87;
+        $colorr = min(max((int) ($g['formdata']->color_r ?? 170), 0), 255);
+        $colorg = min(max((int) ($g['formdata']->color_g ?? 183), 0), 255);
+        $colorb = min(max((int) ($g['formdata']->color_b ?? 87), 0), 255);
 
         $padding = 30;
         $fontsize = 8;

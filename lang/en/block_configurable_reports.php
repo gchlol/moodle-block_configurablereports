@@ -212,6 +212,7 @@ If you select the Label field or a field with non-numeric values it will be igno
 
 $string['width'] = "Width";
 $string['height'] = "Height";
+$string['chartsizerange'] = 'Enter a size between {$a->min} and {$a->max} pixels';
 $string['head_data'] = "Graph data";
 $string['head_size'] = "Graph size";
 $string['head_color'] = "Graph background color";
