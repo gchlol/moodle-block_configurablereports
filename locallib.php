@@ -345,6 +345,31 @@ function cr_get_condition_operators(): array {
 }
 
 /**
+ * How many characters of a text column are compared, when the database needs a text column cast to compare it.
+ */
+const CR_COMPARE_TEXT_LENGTH = 1333;
+
+/**
+ * A column ready to be compared or selected with DISTINCT, on every database.
+ *
+ * Some databases (Oracle) cannot compare text columns, so those are cast with sql_compare_text(), on all
+ * their length a database allows. Other columns are returned as they are.
+ *
+ * @param moodle_database $db
+ * @param string $table
+ * @param string $field A column of the table, already checked.
+ * @return string
+ */
+function cr_sql_comparable_column(moodle_database $db, string $table, string $field): string {
+    $columns = $db->get_columns($table);
+    if (isset($columns[$field]) && $columns[$field]->meta_type === 'X') {
+        return $db->sql_compare_text($field, CR_COMPARE_TEXT_LENGTH);
+    }
+
+    return $field;
+}
+
+/**
  * User table columns that must never be displayed or used in report conditions.
  *
  * @return string[]

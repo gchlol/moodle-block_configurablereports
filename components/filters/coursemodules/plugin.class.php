@@ -85,7 +85,8 @@ class plugin_coursemodules extends filter_base {
 
         if (preg_match("/%%FILTER_COURSEMODULE:([^%]+)%%/i", $finalelements, $output)) {
             $module = $remotedb->get_record('modules', ['id' => $filtercoursemoduleid]);
-            $replace = ' JOIN {' . $module->name . '} AS m ON m.id = ' . $output[1] . ' ';
+            // Oracle does not accept AS before a table alias.
+            $replace = ' JOIN {' . $module->name . '} m ON m.id = ' . $output[1] . ' ';
             $finalelements = str_replace('%%FILTER_COURSEMODULE:' . $output[1] . '%%', $replace, $finalelements);
         }
 
@@ -122,7 +123,8 @@ class plugin_coursemodules extends filter_base {
 
         if (preg_match("/%%FILTER_COURSEMODULE:([^%]+)%%/i", $sql, $output)) {
             $module = $remotedb->get_record('modules', ['id' => $filtercoursemoduleid], '*', MUST_EXIST);
-            $replace = ' JOIN {' . $module->name . '} AS m ON m.id = ' . $output[1] . ' ';
+            // Oracle does not accept AS before a table alias.
+            $replace = ' JOIN {' . $module->name . '} m ON m.id = ' . $output[1] . ' ';
             $sql = str_replace('%%FILTER_COURSEMODULE:' . $output[1] . '%%', $replace, $sql);
         }
 

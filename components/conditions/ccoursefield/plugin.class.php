@@ -78,7 +78,7 @@ class plugin_ccoursefield extends plugin_base {
                 $params = ['%' . $data->value . '%'];
                 break;
             default:
-                $sql = "$data->field $data->operator ?";
+                $sql = cr_sql_comparable_column($DB, 'course', $data->field) . " $data->operator ?";
                 $params = [$data->value];
         }
 

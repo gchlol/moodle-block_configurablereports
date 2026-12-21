@@ -189,6 +189,43 @@ final class report_filters_test extends advanced_testcase {
     }
 
     /**
+     * Course field conditions and filters work on text columns such as the summary, which some databases only
+     * compare or select with DISTINCT once cast.
+     */
+    public function test_course_text_field(): void {
+        global $CFG, $DB;
+
+        require_once($CFG->libdir . '/formslib.php');
+        require_once($CFG->dirroot . '/blocks/configurable_reports/reports/courses/report.class.php');
+
+        $this->assertSame($DB->sql_compare_text('summary', CR_COMPARE_TEXT_LENGTH),
+            cr_sql_comparable_column($DB, 'course', 'summary'));
+        $this->assertSame('shortname', cr_sql_comparable_column($DB, 'course', 'shortname'));
+
+        $match = $this->getDataGenerator()->create_course(['summary' => 'Engines']);
+        $this->getDataGenerator()->create_course(['summary' => 'Looms']);
+        $this->getDataGenerator()->create_course(['summary' => '']);
+
+        $classname = cr_require_component_plugin('conditions', 'ccoursefield');
+        $report = (object) ['id' => 0, 'type' => 'courses', 'components' => '', 'courseid' => SITEID, 'remote' => 0];
+        $condition = new $classname($report);
+        $this->assertEquals([$match->id],
+            $condition->execute((object) ['field' => 'summary', 'operator' => '=', 'value' => 'Engines']));
+
+        $filter = $this->filter('fcoursefield', 'courses');
+        $mform = new \MoodleQuickForm('filters', 'post', '');
+        $filter->print_filter($mform, (object) ['field' => 'summary']);
+        $options = array_column($mform->getElement('filter_fcoursefield_summary')->_options, 'text');
+        $this->assertContains('Engines', $options);
+        $this->assertContains('Looms', $options);
+        $this->assertNotContains('', $options);
+
+        $courses = array_keys($DB->get_records('course', null, '', 'id'));
+        $this->set_request('filter_fcoursefield_summary', base64_encode('Looms'));
+        $this->assertCount(1, $filter->execute($courses, (object) ['field' => 'summary']));
+    }
+
+    /**
      * The course field filter only offers the values of the courses the report conditions select.
      */
     public function test_course_field_options(): void {

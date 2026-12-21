@@ -81,7 +81,7 @@ final class coursemodules_filter_test extends advanced_testcase {
         [$sql, $params] = $this->filter->execute_for_sql_report(self::QUERY);
 
         $this->assertStringNotContainsString('%%', $sql);
-        $this->assertStringContainsString('JOIN {forum} AS m ON m.id = cm.instance', $sql);
+        $this->assertStringContainsString('JOIN {forum} m ON m.id = cm.instance', $sql);
         $this->assertStringContainsString(', m.name AS modname', $sql);
 
         $records = $DB->get_records_sql($sql, $params + ['courseid' => $course->id]);

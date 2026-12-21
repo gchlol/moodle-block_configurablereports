@@ -74,7 +74,7 @@ class plugin_fcoursefield extends filter_base {
             // Function addslashes is done in clean param.
             $filter = clean_param(base64_decode($filterfcoursefield), PARAM_TEXT);
             [$usql, $params] = $remotedb->get_in_or_equal($finalelements);
-            $sql = "$data->field = ? AND id $usql";
+            $sql = cr_sql_comparable_column($remotedb, 'course', $data->field) . " = ? AND id $usql";
             $params = array_merge([$filter], $params);
             $finalelements = array_keys($remotedb->get_records_select('course', $sql, $params, '', 'id'));
         }
@@ -121,11 +121,15 @@ class plugin_fcoursefield extends filter_base {
             // so a long list of courses is read in parts.
             $chunks = array_chunk($courselist, report_base::MAX_BOUND_IDS);
             $values = [];
+            // Text columns, such as the summary, need a cast for DISTINCT and comparisons on some databases.
+            $istext = $columns[$formdata->field]->meta_type === 'X';
+            $field = cr_sql_comparable_column($remotedb, 'course', $formdata->field);
+            $notempty = $remotedb->sql_isnotempty('course', $formdata->field, true, $istext);
             foreach ($chunks as $chunk) {
                 [$insql, $params] = $remotedb->get_in_or_equal($chunk);
-                $sql = "SELECT DISTINCT({$formdata->field}) AS ufield
+                $sql = "SELECT DISTINCT {$field} AS ufield
                           FROM {course}
-                         WHERE {$formdata->field} <> '' AND id $insql
+                         WHERE {$notempty} AND id $insql
                       ORDER BY ufield ASC";
                 $values = array_merge($values, $remotedb->get_fieldset_sql($sql, $params));
             }

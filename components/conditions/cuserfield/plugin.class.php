@@ -98,7 +98,9 @@ class plugin_cuserfield extends plugin_base {
                         $value = '%' . $value . '%';
                         break;
                     default:
-                        $sql = "fieldid = :cuserfield AND data $data->operator :cuserdata";
+                        // Profile field values are text, which some databases only compare once cast.
+                        $sql = 'fieldid = :cuserfield AND ' . $DB->sql_compare_text('data', CR_COMPARE_TEXT_LENGTH) .
+                            " $data->operator " . $DB->sql_compare_text(':cuserdata', CR_COMPARE_TEXT_LENGTH);
                 }
                 $params = ['cuserfield' => $fieldid, 'cuserdata' => $value];
 
@@ -123,7 +125,7 @@ class plugin_cuserfield extends plugin_base {
                     $params = ['%' . $data->value . '%'];
                     break;
                 default:
-                    $sql = "$data->field $data->operator ?";
+                    $sql = cr_sql_comparable_column($DB, 'user', $data->field) . " $data->operator ?";
                     $params = [$data->value];
             }
 

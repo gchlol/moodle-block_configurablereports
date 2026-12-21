@@ -192,7 +192,9 @@ class plugin_fsearchuserfield extends filter_base {
                 if ($field = $remotedb->get_record('user_info_field', $conditions)) {
                     $selectname = $field->name;
 
-                    $sql = "SELECT DISTINCT(data) as data FROM {user_info_data} WHERE fieldid = ? AND userid $insql";
+                    // Profile field values are text, which some databases only select with DISTINCT once cast.
+                    $datacolumn = $remotedb->sql_compare_text('data', CR_COMPARE_TEXT_LENGTH);
+                    $sql = "SELECT DISTINCT $datacolumn AS data FROM {user_info_data} WHERE fieldid = ? AND userid $insql";
                     $params = array_merge([$field->id], $inparams);
 
                     if ($infodata = $remotedb->get_records_sql($sql, $params)) {
@@ -212,7 +214,8 @@ class plugin_fsearchuserfield extends filter_base {
                         "The column '{$formdata->field}' does not exist in the user table.");
                 }
 
-                $sql = "SELECT DISTINCT({$formdata->field}) as ufield FROM {user} WHERE id $insql ORDER BY ufield ASC";
+                $field = cr_sql_comparable_column($remotedb, 'user', $formdata->field);
+                $sql = "SELECT DISTINCT {$field} AS ufield FROM {user} WHERE id $insql ORDER BY ufield ASC";
                 if ($rs = $remotedb->get_recordset_sql($sql, $inparams)) {
                     foreach ($rs as $u) {
                         $filteroptions[base64_encode($u->ufield)] = s($u->ufield);
