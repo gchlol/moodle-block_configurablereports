@@ -113,6 +113,17 @@ final class report_filters_test extends advanced_testcase {
     }
 
     /**
+     * The filters that list users, modules, roles or years only support SQL reports, where the report query says what
+     * their value means. On courses and categories reports they would compare their value with course or category ids.
+     */
+    public function test_value_filters_only_support_sql_reports(): void {
+        $report = (object) ['id' => 0, 'type' => 'courses', 'components' => '', 'courseid' => SITEID];
+        foreach (['user', 'users', 'enrolledstudents', 'coursemodules', 'role', 'semester', 'yearhebrew', 'yearnumeric'] as $name) {
+            $this->assertSame(['sql'], cr_get_component_plugin_reporttypes('filters', $name, $report), $name);
+        }
+    }
+
+    /**
      * Data provider for test_id_filters.
      *
      * @return array

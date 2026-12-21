@@ -42,7 +42,7 @@ class plugin_semester extends filter_base {
         $this->form = false;
         $this->unique = true;
         $this->fullname = get_string('filtersemester', 'block_configurable_reports');
-        $this->reporttypes = ['categories', 'sql'];
+        $this->reporttypes = ['sql'];
     }
 
     /**

@@ -42,7 +42,7 @@ class plugin_user extends filter_base {
         $this->form = false;
         $this->unique = true;
         $this->fullname = get_string('filteruser', 'block_configurable_reports');
-        $this->reporttypes = ['courses', 'sql'];
+        $this->reporttypes = ['sql'];
     }
 
     /**

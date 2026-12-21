@@ -42,7 +42,7 @@ class plugin_yearhebrew extends filter_base {
         $this->form = false;
         $this->unique = true;
         $this->fullname = get_string('filteryearhebrew', 'block_configurable_reports');
-        $this->reporttypes = ['categories', 'sql'];
+        $this->reporttypes = ['sql'];
     }
 
     /**

@@ -42,7 +42,7 @@ class plugin_coursemodules extends filter_base {
         $this->form = false;
         $this->unique = true;
         $this->fullname = get_string('filtercoursemodules', 'block_configurable_reports');
-        $this->reporttypes = ['courses', 'sql'];
+        $this->reporttypes = ['sql'];
     }
 
     /**
