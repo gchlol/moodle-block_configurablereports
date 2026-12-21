@@ -68,8 +68,9 @@ class bar_form extends moodleform {
             $reportclassname = 'report_' . $report->type;
             $reportclass = new $reportclassname($report);
 
+            // The chart reads "index,name" values, as the other report types store.
             foreach ($reportclass->get_column_names() as $i => $colname) {
-                $options[$i] = str_replace('_', ' ', $colname);
+                $options["$i,$colname"] = str_replace('_', ' ', $colname);
             }
         }
 

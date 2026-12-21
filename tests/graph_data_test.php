@@ -106,4 +106,14 @@ final class graph_data_test extends advanced_testcase {
             'colors' => [1 => ['255', '0', '0']],
         ], cr_get_graph_data(7, 'g1'));
     }
+
+    /**
+     * Bar charts of SQL reports saved with column indexes only keep their label and value series apart.
+     */
+    public function test_bar_chart_with_index_only_fields(): void {
+        $this->chart_url('bar', (object) ['label_field' => '0', 'value_fields' => ['1']], [['Ada', 3], ['Bob', 5]]);
+
+        $column = get_string('column', 'block_configurable_reports');
+        $this->assertSame([$column . ' 1' => ['Ada', 'Bob'], $column . ' 2' => [3, 5]], cr_get_graph_data(7, 'g1'));
+    }
 }

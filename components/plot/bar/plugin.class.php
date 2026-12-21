@@ -68,7 +68,7 @@ class plugin_bar extends plugin_base {
 
         $series = [];
         if ($finalreport) {
-            [$labelidx, $labelname] = explode(",", $data->label_field);
+            [$labelidx, $labelname] = $this->split_field($data->label_field);
             $series[$labelname] = [];
             if (!is_array($data->value_fields)) {
                 $data->value_fields = [$data->value_fields];
@@ -76,7 +76,7 @@ class plugin_bar extends plugin_base {
             foreach ($finalreport as $r) {
                 $series[$labelname][] = $r[$labelidx];
                 foreach ($data->value_fields as $valuefields) {
-                    [$idx, $name] = explode(",", $valuefields);
+                    [$idx, $name] = $this->split_field($valuefields);
                     $value = $r[$idx];
 
                     if ($idx == $labelidx) {
@@ -105,6 +105,26 @@ class plugin_bar extends plugin_base {
         }
 
         return cr_get_graph_url('bar', $this->report, $id, $series);
+    }
+
+    /**
+     * The column index and name of a label or value field, stored as "index,name".
+     *
+     * Bar charts of SQL reports saved before the form stored the name only have the index, so they are named
+     * after their position.
+     *
+     * @param mixed $field
+     * @return array The index and the name.
+     */
+    protected function split_field($field): array {
+        $parts = explode(',', (string) $field, 2);
+        $idx = (int) $parts[0];
+        $name = $parts[1] ?? '';
+        if ($name === '') {
+            $name = get_string('column', 'block_configurable_reports') . ' ' . ($idx + 1);
+        }
+
+        return [$idx, $name];
     }
 
 }
