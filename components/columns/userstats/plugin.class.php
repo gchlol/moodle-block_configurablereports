@@ -93,70 +93,64 @@ class plugin_userstats extends plugin_base {
 
             [$uselegacyreader, $useinternalreader, $logtable] = cr_logging_info();
 
-            $logs = [];
+            $table = '';
+            $timefield = '';
             if ($uselegacyreader) {
-
-                if ($courseid != 1) {
-                    $sql .= " AND course = ?";
-                    $params = array_merge($params, [$courseid]);
-                }
-
-                if ($starttime && $endtime) {
-                    $starttime = usergetmidnight($starttime) + 24 * 60 * 60;
-                    $endtime = usergetmidnight($endtime) + 24 * 60 * 60;
-                    $sql .= " AND time >= ? AND time <= ?";
-                    $params = array_merge($params, [$starttime, $endtime]);
-                }
-
-                $logs = $DB->get_records_select("log", $sql, $params, "time ASC", "id,time");
-
+                $table = 'log';
+                $timefield = 'time';
+                $coursefield = 'course';
             } else if ($useinternalreader) {
-
-                if ($courseid != 1) {
-                    $sql .= " AND courseid = ?";
-                    $params = array_merge($params, [$courseid]);
-                }
-
-                if ($starttime && $endtime) {
-                    $starttime = usergetmidnight($starttime) + 24 * 60 * 60;
-                    $endtime = usergetmidnight($endtime) + 24 * 60 * 60;
-                    $sql .= " AND timecreated >= ? AND timecreated <= ?";
-                    $params = array_merge($params, [$starttime, $endtime]);
-                }
-
-                $logs = $DB->get_records_select($logtable, $sql, $params, "timecreated ASC", "id,timecreated as time");
+                $table = $logtable;
+                $timefield = 'timecreated';
+                $coursefield = 'courseid';
+            }
+            if (!$table) {
+                return 0;
             }
 
-            // Code from Course Dedication Block.
-            if ($logs) {
-
-                // This should be a config value in some where.
-                $limitinseconds = (!empty($data->sessionlimittime)) ? $data->sessionlimittime : 30 * 60;
-
-                $previouslog = array_shift($logs);
-                $previouslogtime = $previouslog->time;
-                $sessionstart = $previouslogtime;
-                $totaldedication = 0;
-
-                foreach ($logs as $log) {
-                    if (($log->time - $previouslogtime) > $limitinseconds) {
-                        $dedication = $previouslogtime - $sessionstart;
-                        $totaldedication += $dedication;
-                        $sessionstart = $log->time;
-                    }
-                    $previouslogtime = $log->time;
-                }
-
-                $dedication = $previouslogtime - $sessionstart;
-                $totaldedication += $dedication;
-                if ($totaldedication) {
-                    return format_time($totaldedication);
-                } else {
-                    return 0;
-                }
+            if ($courseid != 1) {
+                $sql .= " AND $coursefield = ?";
+                $params[] = $courseid;
             }
 
-            // Code from Course Dedication Block.
+            if ($starttime && $endtime) {
+                $starttime = usergetmidnight($starttime) + 24 * 60 * 60;
+                $endtime = usergetmidnight($endtime) + 24 * 60 * 60;
+                $sql .= " AND $timefield >= ? AND $timefield <= ?";
+                $params = array_merge($params, [$starttime, $endtime]);
+            }
+
+            // Code from Course Dedication Block. A user can have many log rows, and this runs for each row of the
+            // report, so read them one at a time: the sessions only need their times in order.
+            // This should be a config value in some where.
+            $limitinseconds = (!empty($data->sessionlimittime)) ? $data->sessionlimittime : 30 * 60;
+
+            $logs = $DB->get_recordset_select($table, $sql, $params, "$timefield ASC", "id, $timefield AS time");
+            $totaldedication = 0;
+            $sessionstart = null;
+            $previouslogtime = null;
+            foreach ($logs as $log) {
+                if ($sessionstart === null) {
+                    $sessionstart = $previouslogtime = $log->time;
+                    continue;
+                }
+                if (($log->time - $previouslogtime) > $limitinseconds) {
+                    $totaldedication += $previouslogtime - $sessionstart;
+                    $sessionstart = $log->time;
+                }
+                $previouslogtime = $log->time;
+            }
+            $logs->close();
+
+            if ($sessionstart === null) {
+                return 0;
+            }
+
+            $totaldedication += $previouslogtime - $sessionstart;
+            if ($totaldedication) {
+                return format_time($totaldedication);
+            }
+
             return 0;
         }
 
