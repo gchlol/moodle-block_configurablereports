@@ -31,7 +31,7 @@ $courseid = optional_param('courseid', SITEID, PARAM_INT);
 $importurl = optional_param('importurl', '', PARAM_RAW);
 
 if (!$course = $DB->get_record("course", ['id' => $courseid])) {
-    throw new moodle_exception("No such course id");
+    throw new moodle_exception('nosuchcourseid', 'block_configurable_reports');
 }
 
 // Force user login in course (SITE or Course).

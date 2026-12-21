@@ -164,7 +164,7 @@ class plugin_fsearchuserfield extends filter_base {
         }
 
         if (!isset($usercolumns[$formdata->field])) {
-            throw new moodle_exception('nosuchcolumn');
+            throw new moodle_exception('nosuchcolumn', 'block_configurable_reports');
         }
 
         $reportclassname = 'report_' . $this->report->type;
@@ -208,7 +208,8 @@ class plugin_fsearchuserfield extends filter_base {
                 $columns = $remotedb->get_columns('user');
 
                 if (!array_key_exists($formdata->field, $columns)) {
-                    throw new moodle_exception('nosuchcolumn', 'error', '', null, "The column '{$formdata->field}' does not exist in the user table.");
+                    throw new moodle_exception('nosuchcolumn', 'block_configurable_reports', '', null,
+                        "The column '{$formdata->field}' does not exist in the user table.");
                 }
 
                 $sql = "SELECT DISTINCT({$formdata->field}) as ufield FROM {user} WHERE id $insql ORDER BY ufield ASC";

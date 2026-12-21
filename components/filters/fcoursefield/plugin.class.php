@@ -103,7 +103,7 @@ class plugin_fcoursefield extends filter_base {
         }
 
         if (!isset($coursecolumns[$formdata->field])) {
-            throw new moodle_exception('nosuchcolumn');
+            throw new moodle_exception('nosuchcolumn', 'block_configurable_reports');
         }
 
         $reportclassname = 'report_' . $this->report->type;

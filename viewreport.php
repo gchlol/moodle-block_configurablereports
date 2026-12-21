@@ -45,7 +45,7 @@ if ($courseid && $report->global) {
 }
 
 if (!$course = $DB->get_record('course', ['id' => $courseid])) {
-    throw new moodle_exception('No such course id');
+    throw new moodle_exception('nosuchcourseid', 'block_configurable_reports');
 }
 
 // Force user login in course (SITE or Course).

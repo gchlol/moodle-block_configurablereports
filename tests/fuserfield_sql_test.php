@@ -264,7 +264,7 @@ final class fuserfield_sql_test extends advanced_testcase {
      */
     public function test_unknown_profile_field(): void {
         $this->expectException(\moodle_exception::class);
-        $this->expectExceptionMessageMatches('/nosuchcolumn/');
+        $this->expectExceptionMessage(get_string('nosuchcolumn', 'block_configurable_reports'));
         $this->filter->execute_for_sql_report('SELECT 1', (object) ['field' => 'profile_doesnotexist']);
     }
 
@@ -285,7 +285,7 @@ final class fuserfield_sql_test extends advanced_testcase {
      */
     public function test_int_column_rejects_text(): void {
         $this->expectException(\moodle_exception::class);
-        $this->expectExceptionMessageMatches('/invalidfiltervalue/');
+        $this->expectExceptionMessage(get_string('invalidfiltervalue', 'block_configurable_reports'));
         $this->run_filters('SELECT u.id FROM {user} u WHERE 1 = 1 %%FILTER_USERS_suspended:u.suspended:=%%',
             ['suspended' => 'yes']);
     }

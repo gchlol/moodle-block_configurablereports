@@ -144,7 +144,7 @@ class plugin_searchtext extends filter_base {
             [$field, $operator] = array_pad(preg_split('/:/', $output[1]), 2, '');
 
             if (!in_array($operator, ['=', '<', '>', '<=', '>=', '~', 'in'], true)) {
-                throw new moodle_exception('nosuchoperator');
+                throw new moodle_exception('nosuchoperator', 'block_configurable_reports');
             }
 
             // The field may be "alias.column" or an expression like "concat(...)", which is not a valid named param.

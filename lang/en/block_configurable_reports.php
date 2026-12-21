@@ -317,6 +317,16 @@ $string['nosqlpermissions'] = 'You do not have permission to manage SQL reports'
 $string['badpermissions'] = 'You do not have permission to perform this action';
 $string['reportdoesnotexists'] = 'The report does not exist';
 $string['badcomponent'] = 'Invalid report component';
+$string['cannotduplicate'] = 'The report could not be duplicated';
+$string['cannotupdatereport'] = 'The report could not be updated';
+$string['errorsaving'] = 'The report component could not be saved';
+$string['errorsavingreport'] = 'The report could not be saved';
+$string['invalidfiltervalue'] = 'The filter value is not valid';
+$string['nocolumns'] = 'The report has no columns';
+$string['nosuchcolumn'] = 'The column does not exist';
+$string['nosuchcourseid'] = 'The course does not exist';
+$string['nosuchoperator'] = 'The operator is not valid';
+$string['nosuchplugin'] = 'The plugin does not exist';
 $string['exportreport'] = "Export report";
 
 $string['download'] = "Download";

@@ -58,7 +58,7 @@ class plugin_percent extends plugin_base {
         if ($this->report->type !== 'sql') {
             $components = cr_unserialize($this->report->components);
             if (!is_array($components) || empty($components['columns']['elements'])) {
-                throw new moodle_exception('nocolumns');
+                throw new moodle_exception('nocolumns', 'block_configurable_reports');
             }
 
             $columns = $components['columns']['elements'];

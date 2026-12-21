@@ -109,7 +109,7 @@ class plugin_startendtime extends filter_base {
                 function (array $output) use ($name, $value, $operators, &$params, &$count): string {
                     [$field, $operator] = array_pad(preg_split('/:/', $output[1]), 2, '');
                     if (!in_array($operator, $operators)) {
-                        throw new moodle_exception('nosuchoperator');
+                        throw new moodle_exception('nosuchoperator', 'block_configurable_reports');
                     }
                     // The first one keeps the old name, in case anything relies on it.
                     $paramname = 'filter' . strtolower($name) . ($count ? $count : '');

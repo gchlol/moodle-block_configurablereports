@@ -58,7 +58,7 @@ class component_calcs extends component_base {
 
         if ($this->config->type !== 'sql') {
             if (!is_array($components) || empty($components['columns']['elements'])) {
-                throw new moodle_exception('nocolumns');
+                throw new moodle_exception('nocolumns', 'block_configurable_reports');
             }
 
             $columns = $components['columns']['elements'];

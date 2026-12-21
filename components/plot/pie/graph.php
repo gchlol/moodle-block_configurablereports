@@ -34,7 +34,7 @@ $reportid = required_param('reportid', PARAM_INT);
 $courseid = optional_param('courseid', null, PARAM_INT);
 
 if (!$report = $DB->get_record('block_configurable_reports', ['id' => $reportid])) {
-    throw new moodle_exception('reportdoesnotexists');
+    throw new moodle_exception('reportdoesnotexists', 'block_configurable_reports');
 }
 
 if (!$courseid || !$report->global) {
@@ -42,7 +42,7 @@ if (!$courseid || !$report->global) {
 }
 
 if (!$course = $DB->get_record('course', ['id' => $courseid])) {
-    throw new moodle_exception("No such course id");
+    throw new moodle_exception('nosuchcourseid', 'block_configurable_reports');
 }
 
 // Force user login in course (SITE or Course).
@@ -61,7 +61,7 @@ $reportclassname = 'report_' . $report->type;
 $reportclass = new $reportclassname($report);
 
 if (!$reportclass->check_permissions($USER->id, $context)) {
-    throw new moodle_exception("No permissions");
+    throw new moodle_exception('badpermissions', 'block_configurable_reports');
 }
 
 $components = cr_unserialize($report->components);

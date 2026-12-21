@@ -68,7 +68,7 @@ $downloadfilename = clean_filename(format_string($report->name)) . '.xml';
 
 $version = $DB->get_field('config_plugins', 'value', ['plugin' => 'block_configurable_reports', 'name' => 'version']);
 if (!$version && !$version = $DB->get_field('block', 'version', ['name' => 'configurable_reports'])) {
-    throw new moodle_exception('Plugin not found');
+    throw new moodle_exception('nosuchplugin', 'block_configurable_reports');
 }
 
 $data = cr_export_xml($report, $version);

@@ -93,14 +93,14 @@ class plugin_fuserfield extends filter_base {
             // Custom profile fields are stored as text in user_info_data.
             $shortname = substr($data->field, strlen('profile_'));
             if (!$remotedb->record_exists('user_info_field', ['shortname' => $shortname])) {
-                throw new moodle_exception('nosuchcolumn');
+                throw new moodle_exception('nosuchcolumn', 'block_configurable_reports');
             }
             $metatype = 'X';
         } else {
             $columns = $remotedb->get_columns('user');
             $column = $columns[$data->field] ?? null;
             if (!$column) {
-                throw new moodle_exception('nosuchcolumn');
+                throw new moodle_exception('nosuchcolumn', 'block_configurable_reports');
             }
             // Use Moodle's DB-independent meta type: the native type differs per database
             // (e.g. tinyint/longtext on MySQL are not "int"/"text").
@@ -121,25 +121,25 @@ class plugin_fuserfield extends filter_base {
                 case 'I':
                 case 'R':
                     if (!is_numeric($filter)) {
-                        throw new moodle_exception('invalidfiltervalue');
+                        throw new moodle_exception('invalidfiltervalue', 'block_configurable_reports');
                     }
                     $filter = clean_param($filter, PARAM_INT);
                     break;
                 case 'N':
                 case 'F':
                     if (!is_numeric($filter)) {
-                        throw new moodle_exception('invalidfiltervalue');
+                        throw new moodle_exception('invalidfiltervalue', 'block_configurable_reports');
                     }
                     $filter = clean_param($filter, PARAM_FLOAT);
                     break;
                 case 'C':
                 case 'X':
                     if (!is_string($filter)) {
-                        throw new moodle_exception('invalidfiltervalue');
+                        throw new moodle_exception('invalidfiltervalue', 'block_configurable_reports');
                     }
                     break;
                 default:
-                    throw new moodle_exception('invalidfiltervalue');
+                    throw new moodle_exception('invalidfiltervalue', 'block_configurable_reports');
             }
         } else {
             $limit = $filtermatch === 'FILTER_USERS' ? 1 : -1;
@@ -229,7 +229,7 @@ class plugin_fuserfield extends filter_base {
         }
 
         if (!isset($usercolumns[$formdata->field])) {
-            throw new moodle_exception('nosuchcolumn');
+            throw new moodle_exception('nosuchcolumn', 'block_configurable_reports');
         }
 
         // A SQL report covers every user, so there is no list to narrow the values by. Asking for one
@@ -317,7 +317,7 @@ class plugin_fuserfield extends filter_base {
             if (empty($operator)) {
                 $operator = '~';
             } else if (!in_array($operator, ['=', '<', '>', '<=', '>=', '~', 'in'], true)) {
-                throw new moodle_exception('nosuchoperator');
+                throw new moodle_exception('nosuchoperator', 'block_configurable_reports');
             }
 
             if ($operator === '~') {
