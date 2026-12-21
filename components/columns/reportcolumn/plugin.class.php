@@ -169,7 +169,7 @@ class plugin_reportcolumn extends plugin_base {
 
         $elements = $components['columns']['elements'];
         foreach ($elements as $e) {
-            $columns[] = $e['summary'];
+            $columns[] = format_string($e['summary']);
         }
 
         return $columns;

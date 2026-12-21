@@ -74,7 +74,7 @@ class component_calcs extends component_base {
             $i = 0;
             foreach ($columns as $c) {
                 if (!in_array($i, $columnsused)) {
-                    $options[$i] = $c['summary'];
+                    $options[$i] = format_string($c['summary']);
                 }
                 $i++;
             }

@@ -53,7 +53,7 @@ class template_form extends moodleform {
             if (is_array($components) && !empty($components['columns']['elements'])) {
                 $columns = $components['columns']['elements'];
                 foreach ($columns as $c) {
-                    $options[] = $c['summary'];
+                    $options[] = format_string($c['summary']);
                 }
             }
         } else {
@@ -65,7 +65,7 @@ class template_form extends moodleform {
             $reportclass = new $reportclassname($report);
 
             foreach ($reportclass->get_column_names() as $i => $colname) {
-                $options[$i] = str_replace('_', ' ', $colname);
+                $options[$i] = s(str_replace('_', ' ', $colname));
             }
         }
 

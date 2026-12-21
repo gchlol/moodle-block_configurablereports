@@ -42,6 +42,8 @@ require_once($CFG->dirroot . '/blocks/configurable_reports/components/columns/us
 require_once($CFG->dirroot . '/blocks/configurable_reports/components/columns/coursefield/plugin.class.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/components/columns/categoryfield/plugin.class.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/reports/users/report.class.php');
+require_once($CFG->dirroot . '/blocks/configurable_reports/component.class.php');
+require_once($CFG->dirroot . '/blocks/configurable_reports/components/calcs/component.class.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/components/conditions/cuserfield/plugin.class.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/components/conditions/ccoursefield/plugin.class.php');
 
@@ -535,6 +537,41 @@ final class security_test extends advanced_testcase {
             $this->assertNotContains($hash, $row);
         }
         $this->assertContains('admin', array_merge(...$report->finalreport->table->data));
+    }
+
+    /**
+     * Imported column labels are kept as plain text, and the forms that list columns escape the stored ones.
+     */
+    public function test_column_summaries_are_plain_text(): void {
+        global $CFG, $DB, $PAGE, $SITE, $USER;
+        require_once($CFG->dirroot . '/blocks/configurable_reports/components/template/form.php');
+
+        $this->setAdminUser();
+        $evil = '<img src=x onerror=alert(1)>Name';
+        $components = ['columns' => ['elements' => [
+            ['id' => 'abc', 'pluginname' => 'userfield', 'pluginfullname' => $evil, 'summary' => $evil,
+                'formdata' => (object) ['column' => 'username', 'columname' => 'u']],
+        ]]];
+
+        $this->assertTrue(cr_import_xml($this->build_import_xml('users', [], $components), $SITE));
+        $stored = cr_unserialize($DB->get_field('block_configurable_reports', 'components', []));
+        $element = $stored['columns']['elements'][0];
+        $this->assertSame('Name', $element['summary']);
+        $this->assertSame('Name', $element['pluginfullname']);
+
+        // Reports stored before imports cleaned the labels.
+        $report = (object) ['courseid' => $SITE->id, 'ownerid' => $USER->id, 'visible' => 1, 'name' => 'Old import',
+            'summary' => '', 'type' => 'users', 'components' => cr_serialize($components), 'remote' => 0];
+        $report->id = $DB->insert_record('block_configurable_reports', $report);
+
+        $PAGE->set_url('/blocks/configurable_reports/editcomp.php');
+        $form = new \template_form(null, ['report' => $report, 'compclass' => null]);
+        $this->assertStringNotContainsString('<img', $form->render());
+
+        $mform = new \MoodleQuickForm('test', 'post', '');
+        (new \component_calcs($report))->add_form_elements($mform, $report->components);
+        $options = array_column($mform->getElement('column')->_options, 'text');
+        $this->assertStringNotContainsString('<img', implode('', $options));
     }
 
     /**

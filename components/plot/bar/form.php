@@ -57,7 +57,7 @@ class bar_form extends moodleform {
             foreach ($columns as $c) {
                 if (!empty($c['summary'])) {
                     $key = "$i," . $c['summary'];
-                    $options[$key] = str_replace('_', ' ', $c['summary']);
+                    $options[$key] = format_string(str_replace('_', ' ', $c['summary']));
                     $i++;
                 }
             }

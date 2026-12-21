@@ -56,7 +56,7 @@ class pie_form extends moodleform {
             $columns = $components['columns']['elements'];
             foreach ($columns as $c) {
                 if (!empty($c['summary'])) {
-                    $options[] = $c['summary'];
+                    $options[] = format_string($c['summary']);
                 }
             }
         } else {

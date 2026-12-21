@@ -877,6 +877,10 @@ function cr_clean_imported_components(array $components): array {
                 if (!isset($element['formdata']) || !is_object($element['formdata'])) {
                     $element['formdata'] = new stdClass();
                 }
+                // The plugin forms set these labels, and other forms show them, so keep them plain text.
+                foreach (['pluginfullname', 'summary'] as $label) {
+                    $element[$label] = is_string($element[$label] ?? null) ? clean_param($element[$label], PARAM_TEXT) : '';
+                }
                 // Element ids are random alphanumeric strings, which is what editplugin.php accepts.
                 if (!isset($element['id']) || !is_string($element['id']) || !preg_match('/^[a-zA-Z0-9]+$/', $element['id'])) {
                     $element['id'] = random_string(15);

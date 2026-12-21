@@ -55,7 +55,7 @@ class line_form extends moodleform {
 
             $columns = $components['columns']['elements'];
             foreach ($columns as $c) {
-                $options[] = $c['summary'];
+                $options[] = format_string($c['summary']);
             }
         } else {
 
