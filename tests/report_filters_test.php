@@ -229,6 +229,35 @@ final class report_filters_test extends advanced_testcase {
     }
 
     /**
+     * On SQL reports the enrolled students filter lists the users with a graded role in the course, whatever the role id.
+     */
+    public function test_enrolled_students_use_graded_roles(): void {
+        global $CFG, $PAGE;
+
+        require_once($CFG->libdir . '/formslib.php');
+        require_once($CFG->dirroot . '/blocks/configurable_reports/reports/sql/report.class.php');
+
+        $course = $this->getDataGenerator()->create_course();
+        $learnerrole = $this->getDataGenerator()->create_role(['archetype' => 'student']);
+        set_config('gradebookroles', $learnerrole);
+
+        $learner = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        role_unassign_all(['userid' => $learner->id, 'contextid' => \context_course::instance($course->id)->id]);
+        role_assign($learnerrole, $learner->id, \context_course::instance($course->id));
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+
+        $PAGE->set_course($course);
+        $mform = new \MoodleQuickForm('filters', 'post', '');
+        $this->filter('enrolledstudents', 'sql')->print_filter($mform);
+
+        $userids = array_column(array_column($mform->getElement('filter_enrolledstudents')->_options, 'attr'), 'value');
+        $this->assertContains((int) $learner->id, $userids);
+        $this->assertNotContains((int) $student->id, $userids);
+        $this->assertNotContains((int) $teacher->id, $userids);
+    }
+
+    /**
      * The user and course filters of a SQL report offer every user and course, without binding all their ids.
      */
     public function test_sql_report_filter_options(): void {

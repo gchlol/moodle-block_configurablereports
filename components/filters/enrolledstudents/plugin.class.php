@@ -111,21 +111,23 @@ class plugin_enrolledstudents extends filter_base {
         $reportclassname = 'report_' . $this->report->type;
         $reportclass = new $reportclassname($this->report);
 
+        $enrolledstudentslist = [];
         if ($this->report->type !== 'sql') {
             $components = cr_unserialize($this->report->components);
             $conditions = $components['conditions'];
 
             $enrolledstudentslist = $reportclass->elements_by_conditions($conditions);
-        } else {
-            $sql = 'SELECT ra.userid
+        } else if ($roleids = array_filter(array_map('intval', explode(',', $CFG->gradebookroles ?? '')))) {
+            // Students are the users with a graded role in the course, as in the gradebook. Role ids differ between
+            // sites, so do not assume the student role has id 5.
+            [$rolesql, $params] = $remotedb->get_in_or_equal($roleids, SQL_PARAMS_NAMED, 'role');
+            $sql = "SELECT DISTINCT ra.userid
                       FROM {role_assignments} ra
-                      JOIN {context} ctx ON ra.contextid = ctx.id AND ctx.contextlevel = 50
-                     WHERE ra.roleid = 5 AND ctx.instanceid = ?';
+                      JOIN {context} ctx ON ra.contextid = ctx.id AND ctx.contextlevel = :contextlevel
+                     WHERE ra.roleid $rolesql AND ctx.instanceid = :courseid";
+            $params += ['contextlevel' => CONTEXT_COURSE, 'courseid' => $COURSE->id];
 
-            $studentlist = $remotedb->get_records_sql($sql, [$COURSE->id]);
-            foreach ($studentlist as $student) {
-                $enrolledstudentslist[] = $student->userid;
-            }
+            $enrolledstudentslist = $remotedb->get_fieldset_sql($sql, $params);
         }
 
         $enrolledstudentsoptions = [];
