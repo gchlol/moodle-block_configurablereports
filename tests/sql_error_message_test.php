@@ -55,6 +55,9 @@ final class sql_error_message_test extends advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
+        // SQL report queries refuse to run in an open transaction, and on PostgreSQL the test would run in one,
+        // to undo its changes by rolling it back.
+        $this->preventResetByRollback();
         $this->setAdminUser();
     }
 

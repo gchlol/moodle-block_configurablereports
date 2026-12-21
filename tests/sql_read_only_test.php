@@ -52,6 +52,9 @@ final class sql_read_only_test extends advanced_testcase {
 
         parent::setUp();
         $this->resetAfterTest();
+        // SQL report queries refuse to run in an open transaction, and on PostgreSQL the test would run in one,
+        // to undo its changes by rolling it back.
+        $this->preventResetByRollback();
 
         if (!sql_security::is_read_only_supported($DB)) {
             $this->markTestSkipped('Queries cannot run read only on ' . $DB->get_dbfamily());
