@@ -44,9 +44,17 @@ $github->set_repo($userandrepo);
 $res = $github->get('/contents/' . $category);
 
 $res = json_decode($res);
+// GitHub answers with an object when the request fails, for example when the rate limit is reached.
+if (!is_array($res)) {
+    echo json_encode([]);
+    die;
+}
 
 $reportlist = [];
 foreach ($res as $item) {
+    if (!is_object($item) || !isset($item->path, $item->type)) {
+        continue;
+    }
     $report = new stdClass();
     $report->name = str_replace($category . '/', '', $item->path);
     $report->fullname = $item->path;
