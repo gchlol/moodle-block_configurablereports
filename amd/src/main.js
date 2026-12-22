@@ -139,13 +139,18 @@ define(
                 // Documentation can be found @ http://codemirror.net/
                 var query = document.getElementById('id_querysql');
                 if (query) {
-                    CodeMirror.fromTextArea(query, {
+                    var editor = CodeMirror.fromTextArea(query, {
                         mode: "text/x-mysql",
                         rtlMoveVisually: true,
                         indentWithTabs: true,
                         smartIndent: true,
                         lineNumbers: true,
                         autofocus: true,
+                    });
+                    // CodeMirror only copies the query back to the textarea once the form submits, which is after
+                    // the form's own required check has read the textarea, so keep it up to date as it is typed.
+                    editor.on('change', function() {
+                        editor.save();
                     });
                 }
 
