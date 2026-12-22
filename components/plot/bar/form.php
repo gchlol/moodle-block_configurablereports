@@ -93,36 +93,8 @@ class bar_form extends moodleform {
      * @return void
      */
     public function add_formatting_elements($mform): void {
-        $mform->addElement('header', 'size', get_string('head_size', 'block_configurable_reports'));
-
-        $mform->addElement('text', 'width', get_string('width', 'block_configurable_reports'));
-        $mform->setDefault('width', 900);
-        $mform->setType("width", PARAM_INT);
-        $mform->addElement('text', 'height', get_string('height', 'block_configurable_reports'));
-        $mform->setDefault('height', 500);
-        $mform->setType("height", PARAM_INT);
-
         // Buttons.
         $this->add_action_buttons(true, get_string('add'));
-    }
-
-    /**
-     * Validation
-     *
-     * @param array $data
-     * @param array $files
-     * @return array
-     */
-    public function validation($data, $files): array {
-        $errors = parent::validation($data, $files);
-
-        foreach (['width', 'height'] as $field) {
-            if (isset($data[$field]) && ($data[$field] < 100 || $data[$field] > 4000)) {
-                $errors[$field] = get_string('chartsizerange', 'block_configurable_reports', ['min' => 100, 'max' => 4000]);
-            }
-        }
-
-        return $errors;
     }
 
 }

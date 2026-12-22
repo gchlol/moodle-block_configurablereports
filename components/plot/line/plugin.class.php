@@ -55,39 +55,67 @@ class plugin_line extends plugin_base {
         return get_string('linesummary', 'block_configurable_reports');
     }
 
+
     /**
-     * Execute
+     * Build the chart of the report rows.
      *
-     * @param int $id
-     * @param object $data
-     * @param array $finalreport
-     * @return string
+     * Each value of the serie column is a line, which has the value of the Y axis column at each value of the
+     * X axis column.
+     *
+     * @param string $id The id of the chart in the report.
+     * @param object $data The plugin configuration.
+     * @param array $finalreport The report rows.
+     * @return \core\chart_base|null Null when there is nothing to chart.
      */
     public function execute($id, $data, $finalreport) {
-        $series = [];
-        $data->xaxis--;
-        $data->yaxis--;
-        $data->serieid--;
+        if (!$finalreport) {
+            return null;
+        }
+
+        // The form counts the columns from 1, as 0 is its "Choose" option.
+        $xaxis = (int) $data->xaxis - 1;
+        $yaxis = (int) $data->yaxis - 1;
+        $serieid = (int) $data->serieid - 1;
+        $group = !empty($data->group);
+
+        $labels = [];
+        $names = [];
+        $points = [];
         $minvalue = 0;
-        $maxvalue = 0;
+        foreach ($finalreport as $r) {
+            $label = cr_chart_text($r[$xaxis] ?? '');
+            $name = cr_chart_text($r[$serieid] ?? '');
+            $hash = md5(core_text::strtolower($name));
+            $val = (isset($r[$yaxis]) && is_numeric($r[$yaxis])) ? (float) $r[$yaxis] : 0;
 
-        if ($finalreport) {
-            foreach ($finalreport as $r) {
-                $hash = md5(strtolower($r[$data->serieid] ?? ''));
-                $sname[$hash] = $r[$data->serieid] ?? null;
-                $val = (isset($r[$data->yaxis]) && is_numeric($r[$data->yaxis])) ? $r[$data->yaxis] : 0;
-                $series[$hash][] = $val;
-                $minvalue = ($val < $minvalue) ? $val : $minvalue;
-                $maxvalue = ($val > $maxvalue) ? $val : $maxvalue;
+            $labels[$label] = $label;
+            $names[$hash] = $names[$hash] ?? $name;
+            if ($group && isset($points[$hash][$label])) {
+                $val += $points[$hash][$label];
             }
+            $points[$hash][$label] = $val;
+            $minvalue = min($minvalue, $val);
         }
 
-        $graphseries = [];
-        foreach ($series as $h => $s) {
-            $graphseries[] = ['serie' => $s, 'name' => (string) $sname[$h]];
+        $chart = new \core\chart_line();
+        $chart->set_labels(array_map('strval', array_values($labels)));
+        foreach ($points as $hash => $serie) {
+            // A line has no point where the report has no row for it.
+            $values = [];
+            foreach ($labels as $label) {
+                $values[] = $serie[$label] ?? null;
+            }
+            // Without a serie column, every row is on one line, named after the Y axis.
+            $name = $names[$hash] !== '' ? $names[$hash] : get_string('yaxis', 'block_configurable_reports');
+            $chart->add_series(new \core\chart_series($name, $values));
         }
 
-        return cr_get_graph_url('line', $this->report, $id, ['series' => $graphseries, 'min' => $minvalue, 'max' => $maxvalue]);
+        // The scale starts at zero, or lower when there are negative values.
+        $yaxisobject = new \core\chart_axis();
+        $yaxisobject->set_min($minvalue);
+        $chart->set_yaxis($yaxisobject);
+
+        return $chart;
     }
 
 }

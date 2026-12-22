@@ -359,22 +359,17 @@ final class sql_report_test extends advanced_testcase {
     }
 
     /**
-     * The bar chart form only accepts image sizes that the chart draws.
+     * The label and value options of the bar chart form of SQL reports name their column, as the chart reads them.
      */
-    public function test_bar_form_validates_size(): void {
+    public function test_bar_form_names_the_columns(): void {
         global $CFG, $PAGE;
         require_once($CFG->dirroot . '/blocks/configurable_reports/components/plot/bar/form.php');
 
         $PAGE->set_url('/blocks/configurable_reports/editcomp.php');
         $form = new \bar_form(null, ['report' => $this->create_report(), 'compclass' => null]);
 
-        $this->assertSame([], $form->validation(['width' => 900, 'height' => 500], []));
-
-        // The label and value options of SQL reports name their column, as the chart reads them.
         $html = $form->render();
         $this->assertStringContainsString('value="0,', $html);
-        $errors = $form->validation(['width' => 100000, 'height' => 99], []);
-        $this->assertSame(['width', 'height'], array_keys($errors));
     }
 
     /**

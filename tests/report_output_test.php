@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Unit tests for how a report is printed and how its charts are drawn
+ * Unit tests for how a report is printed
  *
  * @package    block_configurable_reports
  * @copyright  2026 Juan Leyva
@@ -35,12 +35,10 @@ require_once($CFG->dirroot . '/blocks/configurable_reports/report.class.php');
 require_once($CFG->dirroot . '/blocks/configurable_reports/reports/users/report.class.php');
 
 /**
- * Tests for report_base::print_template() and the chart helpers
+ * Tests for report_base::print_template()
  *
  * @package    block_configurable_reports
  * @covers     \report_base::print_template
- * @covers     \report_base::chart_font
- * @covers     \report_base::chart_text
  */
 #[CoversClass(\report_base::class)]
 final class report_output_test extends advanced_testcase {
@@ -149,30 +147,6 @@ final class report_output_test extends advanced_testcase {
 
         $this->assertStringNotContainsString('Total record count', $html);
     }
-
-    /**
-     * CONTRIB-7858: Cyrillic and Hebrew are drawn with core's font, which has their glyphs, and Arabic with Cairo.
-     */
-    public function test_chart_font_covers_the_script_of_the_texts(): void {
-        global $CFG;
-
-        $this->assertSame("$CFG->libdir/default.ttf", \report_base::chart_font(['Інше', 'У світі', 'Other']));
-        $this->assertSame("$CFG->libdir/default.ttf", \report_base::chart_font(['שלום']));
-        $this->assertSame("$CFG->libdir/default.ttf", \report_base::chart_font([]));
-        $this->assertStringEndsWith('/lib/pChart2/fonts/Cairo-Regular.ttf', \report_base::chart_font(['Other', 'مرحبا']));
-    }
-
-    /**
-     * Hebrew is reversed for GD, and nothing else is, Cyrillic included.
-     */
-    public function test_chart_text_only_reverses_hebrew(): void {
-        $report = $this->report();
-
-        $this->assertSame('У світі', $report->chart_text('У світі'));
-        $this->assertSame('Other', $report->chart_text('Other'));
-        $this->assertSame('םולש', $report->chart_text('שלום'));
-    }
-
 
     /**
      * The summary is formatted in the format it was saved in.

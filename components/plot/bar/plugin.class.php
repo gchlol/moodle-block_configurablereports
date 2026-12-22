@@ -55,66 +55,61 @@ class plugin_bar extends plugin_base {
         return get_string('barsummary', 'block_configurable_reports');
     }
 
+
     /**
-     * Execute
+     * Build the chart of the report rows.
      *
-     * @param int $id
-     * @param object $data
-     * @param array $finalreport
-     * @return string
+     * @param string $id The id of the chart in the report.
+     * @param object $data The plugin configuration.
+     * @param array $finalreport The report rows.
+     * @return \core\chart_base|null Null when there is nothing to chart.
      */
     public function execute($id, $data, $finalreport) {
-        // Data -> Plugin configuration data.
+        if (!$finalreport) {
+            return null;
+        }
 
+        [$labelidx] = $this->split_field($data->label_field);
+        $valuefields = is_array($data->value_fields) ? $data->value_fields : [$data->value_fields];
+
+        $labels = [];
         $series = [];
-        if ($finalreport) {
-            [$labelidx, $labelname] = $this->split_field($data->label_field);
-            $series[$labelname] = [];
-            if (!is_array($data->value_fields)) {
-                $data->value_fields = [$data->value_fields];
-            }
-            foreach ($finalreport as $r) {
-                $series[$labelname][] = $r[$labelidx];
-                foreach ($data->value_fields as $valuefields) {
-                    [$idx, $name] = $this->split_field($valuefields);
-                    $value = $r[$idx];
-
-                    if ($idx == $labelidx) {
-                        debugging(
-                            "moodle:configurable_reports:bar:  refusing to chart label field",
-                            DEBUG_DEVELOPER
-                        );
-                        continue;
-                    }
-
-                    if (!is_numeric($value)) {
-                        // Can't just skip. That would throw off the indexes if a column has bad values in some but not all rows.
-                        debugging(
-                            "moodle:configurable_reports:bar:  substituting 0 for non-numeric value '$value'",
-                            DEBUG_DEVELOPER
-                        );
-                        $value = 0;
-                    }
-
-                    if (!array_key_exists($name, $series)) {
-                        $series[$name] = [];
-                    }
-                    $series[$name][] = $value;
+        foreach ($finalreport as $r) {
+            $labels[] = cr_chart_text($r[$labelidx] ?? '');
+            foreach ($valuefields as $valuefield) {
+                [$idx, $name] = $this->split_field($valuefield);
+                if ($idx == $labelidx) {
+                    debugging("moodle:configurable_reports:bar:  refusing to chart label field", DEBUG_DEVELOPER);
+                    continue;
                 }
+
+                $value = $r[$idx] ?? null;
+                if (!is_numeric($value)) {
+                    // Can't just skip. That would throw off the indexes if a column has bad values in some but not all rows.
+                    debugging(
+                        "moodle:configurable_reports:bar:  substituting 0 for non-numeric value '$value'",
+                        DEBUG_DEVELOPER
+                    );
+                    $value = 0;
+                }
+                $series[$name][] = (float) $value;
             }
         }
 
-        return cr_get_graph_url('bar', $this->report, $id, $series);
+        $chart = new \core\chart_bar();
+        $chart->set_labels($labels);
+        foreach ($series as $name => $values) {
+            $chart->add_series(new \core\chart_series(cr_chart_text($name), $values));
+        }
+
+        return $chart;
     }
 
     /**
-     * The column index and name of a label or value field, stored as "index,name".
+     * The index and name of a column, from the "index,name" a field stores.
      *
-     * Bar charts of SQL reports saved before the form stored the name only have the index, so they are named
-     * after their position.
-     *
-     * @param mixed $field
-     * @return array The index and the name.
+     * @param string|int $field
+     * @return array
      */
     protected function split_field($field): array {
         $parts = explode(',', (string) $field, 2);

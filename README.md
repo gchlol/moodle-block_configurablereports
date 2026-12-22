@@ -94,7 +94,6 @@ by Tim Hunt.
 
 ## Working on the plugin
 
-The bundled third party libraries (CodeMirror, DataTables, TableSorter and
-pChart) are listed in [`thirdpartylibs.xml`](thirdpartylibs.xml), and
+The bundled third party libraries (CodeMirror, DataTables and TableSorter) are listed in [`thirdpartylibs.xml`](thirdpartylibs.xml), and
 [`readme_moodle.txt`](readme_moodle.txt) says how to import a new version of
 each of them.

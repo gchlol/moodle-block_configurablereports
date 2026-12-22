@@ -28,11 +28,4 @@
         <license>MIT</license>
         <licenseversion></licenseversion>
     </library>
-    <library>
-        <location>lib/pChart2</location>
-        <name>Fork of pChart 2.0 compatible with PHP 7</name>
-        <version>2.4.0-dev</version>
-        <license>GPL</license>
-        <licenseversion>3</licenseversion>
-    </library>
 </libraries>

@@ -492,15 +492,13 @@ abstract class report_base {
      * @return string|true
      */
     public function print_graphs(bool $return = false) {
+        global $OUTPUT;
+
         $output = '';
         $graphs = $this->get_graphs($this->finalreport->table->data);
 
-        if ($graphs) {
-            foreach ($graphs as $g) {
-                $output .= '<div class="centerpara">';
-                $output .= ' <img src="' . s($g) . '" alt="' . s($this->config->name) . '"><br />';
-                $output .= '</div>';
-            }
+        foreach ($graphs as $chart) {
+            $output .= html_writer::div($OUTPUT->render($chart), 'block_configurable_reports-chart');
         }
         if ($return) {
             return $output;
@@ -585,10 +583,10 @@ abstract class report_base {
     }
 
     /**
-     * get_graphs
+     * The charts of the report rows.
      *
      * @param array $finalreport
-     * @return array
+     * @return \core\chart_base[]
      */
     public function get_graphs($finalreport): array {
         global $CFG;
@@ -597,14 +595,12 @@ abstract class report_base {
         $graphs = $components['plot']['elements'] ?? [];
 
         $reportgraphs = [];
-
-        if (!empty($graphs)) {
-            $series = [];
-
-            foreach ($graphs as $g) {
-                $classname = cr_require_component_plugin('plot', $g['pluginname']);
-                $class = new $classname($this->config);
-                $reportgraphs[] = $class->execute($g['id'], $g['formdata'], $finalreport);
+        foreach ($graphs as $g) {
+            $classname = cr_require_component_plugin('plot', $g['pluginname']);
+            $class = new $classname($this->config);
+            $chart = $class->execute($g['id'], $g['formdata'], $finalreport);
+            if ($chart) {
+                $reportgraphs[] = $chart;
             }
         }
 
@@ -1165,58 +1161,6 @@ abstract class report_base {
                 ['data-action' => 'block_configurable_reports-print', 'data-target' => 'printablediv']);
             echo "</div>\n";
         }
-    }
-
-    /**
-     * utf8_strrev
-     *
-     * @param string $str
-     * @return string
-     */
-    public function utf8_strrev(string $str): string {
-        preg_match_all('/./us', $str, $ar);
-
-        return implode('', array_reverse($ar[0]));
-    }
-
-    /**
-     * A text ready to be drawn in a chart. GD draws text left to right, so Hebrew is reversed to read correctly.
-     *
-     * @param string $text
-     * @return string
-     */
-    public function chart_text(string $text): string {
-        return preg_match('/\p{Hebrew}/u', $text) ? $this->utf8_strrev($text) : $text;
-    }
-
-    /**
-     * The font to draw a chart with, chosen so that it has glyphs for the texts in it.
-     *
-     * A default.ttf a site provides for the current language wins, found the same way core's graphlib does, so
-     * sites can add fonts for scripts that are not covered here. Otherwise the font core ships (FreeSans) covers
-     * Latin, Greek, Cyrillic and Hebrew, and Cairo is used for Arabic, which FreeSans lacks.
-     *
-     * @param array $texts The labels and names the chart will draw.
-     * @return string The path of the font file.
-     */
-    public static function chart_font(array $texts): string {
-        global $CFG;
-
-        $lang = current_language();
-        foreach (["$CFG->dataroot/lang/{$lang}_local/fonts", "$CFG->dataroot/lang/$lang/fonts",
-                "$CFG->dirroot/lang/$lang/fonts", "$CFG->dataroot/lang"] as $dir) {
-            if (file_exists("$dir/default.ttf")) {
-                return "$dir/default.ttf";
-            }
-        }
-
-        foreach ($texts as $text) {
-            if (preg_match('/\p{Arabic}/u', (string) $text)) {
-                return $CFG->dirroot . '/blocks/configurable_reports/lib/pChart2/fonts/Cairo-Regular.ttf';
-            }
-        }
-
-        return "$CFG->libdir/default.ttf";
     }
 
 }

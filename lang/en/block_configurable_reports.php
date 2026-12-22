@@ -49,12 +49,10 @@ $string['column'] = "Column";
 $string['confirmdeletereport'] = "Are you sure you want to delete this report?";
 $string['noreportsavailable'] = "No reports available";
 $string['downloadreport'] = "Download report";
-$string['freetypenotfound'] = 'The GD extension was built without freetype support, so the graphs will be drawn without any text on them. Rebuild GD with freetype to label them.';
 $string['reportlimit'] = "Report row limit";
 $string['reportlimitinfo'] = "Limit the number of rows that are displayed in the report table
     (Default is 5000 rows. Better to have some limit, so users will not over load the DB engine)";
 
-$string['cachedef_graphdata'] = 'Chart data of the reports shown in the session';
 $string['configurable_reports:addinstance'] = 'Add a new configurable reports block';
 $string['configurable_reports:myaddinstance'] = 'Add a new configurable reports block to MY HOME page';
 $string['configurable_reports:manageownreports'] = "Manage own reports";
@@ -210,11 +208,7 @@ $string['value_fields'] = "Value fields";
 $string['value_fields_help'] = "Fields that should be represented in the graph. Ctrl+click (Cmd+click on Mac) to select multiple.
 If you select the Label field or a field with non-numeric values it will be ignored";
 
-$string['width'] = "Width";
-$string['height'] = "Height";
-$string['chartsizerange'] = 'Enter a size between {$a->min} and {$a->max} pixels';
 $string['head_data'] = "Graph data";
-$string['head_size'] = "Graph size";
 $string['head_color'] = "Graph background color";
 
 $string['anyone'] = "Anyone";
