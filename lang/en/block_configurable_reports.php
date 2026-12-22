@@ -194,6 +194,7 @@ $string['max'] = "Maximum";
 $string['min'] = "Minimum";
 $string['percent'] = "Percentage";
 $string['average'] = "Average";
+$string['count'] = "Count";
 $string['pie'] = "Pie";
 $string['piesummary'] = "A pie graph";
 $string['pieareaname'] = "Name";

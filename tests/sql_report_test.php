@@ -334,7 +334,20 @@ final class sql_report_test extends advanced_testcase {
      * @return array
      */
     public static function calcs_provider(): array {
-        return [['sum'], ['average'], ['max'], ['min'], ['percent']];
+        return [['sum'], ['average'], ['max'], ['min'], ['percent'], ['count']];
+    }
+
+    /**
+     * The count calculation counts the cells that have a value, whatever it is.
+     */
+    public function test_count_calc(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/blocks/configurable_reports/components/calcs/count/plugin.class.php');
+
+        $calc = new \plugin_count($this->create_report());
+
+        $this->assertSame(4, $calc->execute(['Ada', 0, '0', '<a href="#">Bob</a>', '', ' ', null, '<br>']));
+        $this->assertSame(0, $calc->execute([]));
     }
 
     /**
