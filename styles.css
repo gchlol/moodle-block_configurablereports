@@ -49,6 +49,17 @@
     border-bottom-width: 1px;
 }
 
+/* Keep the column names in sight while scrolling down a long report, below the fixed navbar, whose height
+   themes give in --navbar-height from Moodle 4.3, and Boost before that has at 60px. Not in a table that
+   scrolls in a box of its own, as Boost wraps some tables: the offset would then push the header down over
+   the rows. */
+#page-blocks-configurable_reports-viewreport :not(.table-responsive):not(.no-overflow) > .generaltable thead th {
+    position: sticky;
+    top: var(--navbar-height, 60px);
+    z-index: 1;
+    background-color: #f8f9fa;
+}
+
 /* Center align bottom report statistics
 */
 #page-blocks-configurable_reports-viewreport #totalrecords,
