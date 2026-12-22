@@ -53,10 +53,13 @@ class EvalWise extends EvalMath {
     }
 
     /**
-     * pfx
+     * Evaluate the postfix tokens of an expression.
+     *
+     * $vars takes no array type: this overrides EvalMath::pfx(), which declares it without one, and PHP refuses an
+     * override with a narrower parameter type.
      *
      * @param array|bool $tokens
-     * @param mixed $vars
+     * @param array $vars The values of the variables of a user function.
      * @return array|false|mixed|null
      */
     public function pfx($tokens, $vars = []) {
